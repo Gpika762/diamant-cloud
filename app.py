@@ -258,7 +258,7 @@ def descargar_update_ota():
         conexion.close()
 
         url_zip = (resultado[0] or "").strip() if resultado else ""
-        if not url_zip or not url_zip.startswith("http") or url_zip.rstrip("/").endswith("/update.zip"):
+        if not url_zip or not url_zip.startswith("http") or "diamant-cloud.onrender.com/update.zip" in url_zip:
             return jsonify({"error": "El archivo de actualización no está configurado."}), 404
 
         resp = requests.get(url_zip, timeout=30)
@@ -273,7 +273,6 @@ def descargar_update_ota():
         return jsonify({"error": f"No se pudo obtener el ZIP desde el almacenamiento ({resp.status_code})."}), resp.status_code
     except Exception as e:
         return jsonify({"error": f"Error recuperando OTA: {str(e)}"}), 500
-
 
 # =====================================================================
 # 📱 ENDPOINT DE ACTUALIZACIÓN DE APPS INTEGRADO A BASE DE DATOS
