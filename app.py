@@ -257,22 +257,43 @@ def descargar_update_ota():
         cursor.close()
         conexion.close()
 
-        url_zip = (resultado[0] or "").strip() if resultado else ""
-        if not url_zip or not url_zip.startswith("http") or "diamant-cloud.onrender.com/update.zip" in url_zip:
+        raw_urls = (resultado[0] or "").strip() if resultado else ""
+        partes_urls = [u.strip() for u in raw_urls.split("|") if u.strip().startswith("http")]
+
+        if not partes_urls:
             return jsonify({"error": "El archivo de actualización no está configurado."}), 404
 
-        resp = requests.get(url_zip, timeout=30)
-        if resp.status_code == 200 and resp.content:
-            return Response(
-                resp.content,
-                status=200,
-                mimetype='application/zip',
-                headers={"Content-Disposition": "attachment; filename=update.zip"}
-            )
+        if len(partes_urls) == 1:
+            url_zip = partes_urls[0]
+            if "[diamant-cloud.onrender.com/update.zip](https://diamant-cloud.onrender.com/update.zip)" in url_zip:
+                return jsonify({"error": "El archivo de actualización no está configurado."}), 404
+            resp = requests.get(url_zip, timeout=45)
+            if resp.status_code == 200 and resp.content:
+                return Response(
+                    resp.content,
+                    status=200,
+                    mimetype='application/zip',
+                    headers={"Content-Disposition": "attachment; filename=update.zip"}
+                )
+            return jsonify({"error": f"No se pudo obtener el ZIP desde el almacenamiento ({resp.status_code})."}), resp.status_code
 
-        return jsonify({"error": f"No se pudo obtener el ZIP desde el almacenamiento ({resp.status_code})."}), resp.status_code
+        buffer_zip = io.BytesIO()
+        for indice, url_parte in enumerate(partes_urls, start=1):
+            resp = requests.get(url_parte, timeout=45)
+            if resp.status_code != 200 or not resp.content:
+                return jsonify({"error": f"Fallo al descargar la parte {indice} ({resp.status_code})."}), 502
+            buffer_zip.write(resp.content)
+
+        buffer_zip.seek(0)
+        return Response(
+            buffer_zip.getvalue(),
+            status=200,
+            mimetype='application/zip',
+            headers={"Content-Disposition": "attachment; filename=update.zip"}
+        )
     except Exception as e:
         return jsonify({"error": f"Error recuperando OTA: {str(e)}"}), 500
+
 
 # =====================================================================
 # 📱 ENDPOINT DE ACTUALIZACIÓN DE APPS INTEGRADO A BASE DE DATOS
@@ -493,23 +514,36 @@ def panel_update():
     <head>
         <title>Diamant OS - Panel de Actualizaciones OTA</title>
         <style>
-            body { font-family: 'Segoe UI', sans-serif; background: #f4f5f7; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
-            .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 400px; }
-            h2 { color: #4285F4; text-align: center; }
-            input, button { width: 100%; padding: 12px; margin: 8px 0 18px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
-            button { background: #4285F4; color: white; font-weight: bold; cursor: pointer; border: none; }
+            body { font-family: 'Segoe UI', sans-serif; background: #f4f5f7; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+            .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 420px; }
+            h2 { color: #4285F4; text-align: center; margin-top: 0; }
+            label { font-weight: 600; font-size: 14px; color: #333; }
+            input, button { width: 100%; padding: 11px; margin: 6px 0 15px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
+            button { background: #4285F4; color: white; font-weight: bold; cursor: pointer; border: none; font-size: 15px; }
+            button:hover { background: #3367d6; }
+            .hint { font-size: 12px; color: #666; margin-top: -10px; margin-bottom: 14px; }
         </style>
     </head>
     <body>
         <div class="card">
-            <h2>🚀 Lanzar Update de Diamant OS</h2>
+            <h2>🚀 Lanzar Update OTA (3 Partes)</h2>
+            <p class="hint">Sube un ZIP único o divídelo en 3 partes para evitar límites de tamaño por petición.</p>
             <form action="/subir_update" method="POST" enctype="multipart/form-data">
-                <label>Nueva Versión (ej: 1.0.0 bf4):</label>
-                <input type="text" name="nueva_version" placeholder="1.0.0 bf4" required>
-                <label>Archivo de Actualización (update.zip):</label>
-                <input type="file" name="archivo_zip" accept=".zip" required>
+                <label>Nueva Versión (ej: 1.0.0 bf9):</label>
+                <input type="text" name="nueva_version" placeholder="1.0.0 bf9" required>
+
+                <label>Parte 1 (o ZIP completo si no lo divides):</label>
+                <input type="file" name="parte_1" required>
+
+                <label>Parte 2 (opcional si subes ZIP único):</label>
+                <input type="file" name="parte_2">
+
+                <label>Parte 3 (opcional si subes ZIP único):</label>
+                <input type="file" name="parte_3">
+
                 <label>Clave de Desarrollador:</label>
                 <input type="password" name="admin_key" placeholder="Contraseña de admin" required>
+
                 <button type="submit">Publicar Actualización OTA</button>
             </form>
         </div>
@@ -520,29 +554,45 @@ def panel_update():
 
 @app.route('/subir_update', methods=['POST'])
 def subir_update():
-    version = request.form.get('nueva_version')
+    version = (request.form.get('nueva_version') or '').strip()
     clave = request.form.get('admin_key')
-    archivo = request.files.get('archivo_zip')
 
     if clave != ADMIN_PASSWORD_UPDATE:
         return '<script>alert("❌ Clave de desarrollador incorrecta."); window.history.back();</script>'
 
-    if not version or not archivo or archivo.filename == '':
-        return '<script>alert("❌ Faltan datos o el archivo zip no es válido."); window.history.back();</script>'
+    if not version:
+        return '<script>alert("❌ Falta la nueva versión."); window.history.back();</script>'
+
+    partes_recibidas = []
+    for campo in ['parte_1', 'parte_2', 'parte_3']:
+        archivo = request.files.get(campo)
+        if archivo and archivo.filename:
+            partes_recibidas.append(archivo)
+
+    # Compatibilidad con formulario antiguo si enviaba 'archivo_zip'
+    if not partes_recibidas:
+        archivo_unico = request.files.get('archivo_zip')
+        if archivo_unico and archivo_unico.filename:
+            partes_recibidas.append(archivo_unico)
+
+    if not partes_recibidas:
+        return '<script>alert("❌ Debes seleccionar al menos un archivo de actualización."); window.history.back();</script>'
 
     try:
-        contenido_zip = archivo.read()
-        archivo_simulado = io.BytesIO(contenido_zip)
+        urls_partes = []
+        for idx, parte in enumerate(partes_recibidas, start=1):
+            nombre_parte = f"update_part_{idx}" if len(partes_recibidas) > 1 else "update.zip"
+            resultado_cloudinary = cloudinary.uploader.upload(
+                parte.stream,
+                folder="diamant_os_updates",
+                resource_type="raw",
+                public_id=nombre_parte,
+                access_mode="public",
+                overwrite=True
+            )
+            urls_partes.append(resultado_cloudinary['secure_url'])
 
-        resultado_cloudinary = cloudinary.uploader.upload(
-            archivo_simulado,
-            folder="diamant_os_updates",
-            resource_type="raw",
-            public_id="update.zip",
-            access_mode="public",
-            overwrite=True
-        )
-        url_zip_persistente = resultado_cloudinary['secure_url']
+        valor_url_zip = "|".join(urls_partes)
 
         conexion = conectar_db()
         cursor = conexion.cursor()
@@ -550,14 +600,14 @@ def subir_update():
             UPDATE ota_version
             SET version = %s, url_zip = %s
             WHERE id = 1
-        ''', (version.strip(), url_zip_persistente))
+        ''', (version, valor_url_zip))
         conexion.commit()
         cursor.close()
         conexion.close()
 
         return f'''
         <script>
-            alert("✨ ¡Diamant OS Actualizado!\\n\\nNueva versión: {version}");
+            alert("✨ ¡Diamant OS Actualizado ({len(urls_partes)} parte(s))!\\n\\nNueva versión: {version}");
             window.location.href = "/";
         </script>
         '''
@@ -863,3 +913,23 @@ if __name__ == '__main__':
     inicializar_base_datos()
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
+```[cite: 4]
+
+### Cómo dividir un `.zip` en 3 partes antes de subirlo
+Si tienes un `.zip` grande (por ejemplo de ~50 MB) y quieres partirlo exactamente en 3 trozos iguales para subirlos en `parte_1`, `parte_2` y `parte_3` en `/panel_update`, puedes correr este pequeño script en Python en tu PC:
+
+```python
+import math
+import sys
+
+ruta_zip = sys.argv[1]  # ej: python partir_zip.py beta9.zip
+with open(ruta_zip, "rb") as f:
+    datos = f.read()
+
+tamano_parte = math.ceil(len(datos) / 3)
+for i in range(3):
+    trozo = datos[i * tamano_parte:(i + 1) * tamano_parte]
+    nombre_salida = f"{ruta_zip}.part{i + 1}"
+    with open(nombre_salida, "wb") as out:
+        out.write(trozo)
+    print(f"Creado {nombre_salida} ({len(trozo)} bytes)")
