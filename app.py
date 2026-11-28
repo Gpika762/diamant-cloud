@@ -913,27 +913,4 @@ if __name__ == '__main__':
     inicializar_base_datos()
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
-```[cite: 4]
 
-### Cómo dividir un `.zip` en 3 partes antes de subirlo
-Si tienes un `.zip` grande (por ejemplo de ~50 MB) y quieres partirlo exactamente en 3 trozos iguales para subirlos en `parte_1`, `parte_2` y `parte_3` en `/panel_update`, puedes correr este pequeño script en Python en tu PC:
-
-```python
-import math
-import sys
-
-ruta_zip = sys.argv[1]  # ej: python partir_zip.py beta9.zip
-with open(ruta_zip, "rb") as f:
-    datos = f.read()
-
-tamano_parte = math.ceil(len(datos) / 3)
-for i in range(3):
-    trozo = datos[i * tamano_parte:(i + 1) * tamano_parte]
-    nombre_salida = f"{ruta_zip}.part{i + 1}"
-    with open(nombre_salida, "wb") as out:
-        out.write(trozo)
-    print(f"Creado {nombre_salida} ({len(trozo)} bytes)")
-    if __name__ == '__main__':
-    inicializar_base_datos()
-    puerto = int(os.environ.get("PORT", 5000))
-    app.run(host='0.0.0.0', port=puerto)
