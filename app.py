@@ -172,7 +172,7 @@ def diamant_assistant_v1():
 
     try:
         respuesta = requests.post(
-            "https://openrouter.ai/api/v1/chat/completions",
+            "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)",
             headers={
                 "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                 "Content-Type": "application/json"
@@ -265,7 +265,7 @@ def descargar_update_ota():
 
         if len(partes_urls) == 1:
             url_zip = partes_urls[0]
-            if "[diamant-cloud.onrender.com/update.zip](https://diamant-cloud.onrender.com/update.zip)" in url_zip:
+            if "diamant-cloud.onrender.com/update.zip" in url_zip:
                 return jsonify({"error": "El archivo de actualización no está configurado."}), 404
             resp = requests.get(url_zip, timeout=45)
             if resp.status_code == 200 and resp.content:
@@ -322,15 +322,15 @@ def app_actualizacion():
 
         if resultado:
             version_db = resultado[0]
-            url_db = resultado[1] if resultado[1] else "[https://diamant-cloud.onrender.com/](https://diamant-cloud.onrender.com/)"
+            url_db = resultado[1] if resultado[1] else "https://diamant-cloud.onrender.com/"
             return Response(f"{version_db}|{url_db}", mimetype='text/plain')
     except Exception as db_err:
         print(f"Error consultando la app en PostgreSQL: {db_err}")
 
     ecosistema_apps = {
-        "bloc_notas": {"version": "1.2.0", "url": "[https://diamant-cloud.onrender.com/downloads/bloc_notas.zip](https://diamant-cloud.onrender.com/downloads/bloc_notas.zip)"},
-        "calculadora": {"version": "1.0.5", "url": "[https://diamant-cloud.onrender.com/downloads/calculadora.zip](https://diamant-cloud.onrender.com/downloads/calculadora.zip)"},
-        "diamant_store": {"version": "2.0.1", "url": "[https://diamant-cloud.onrender.com/downloads/store.zip](https://diamant-cloud.onrender.com/downloads/store.zip)"}
+        "bloc_notas": {"version": "1.2.0", "url": "https://diamant-cloud.onrender.com/downloads/bloc_notas.zip"},
+        "calculadora": {"version": "1.0.5", "url": "https://diamant-cloud.onrender.com/downloads/calculadora.zip"},
+        "diamant_store": {"version": "2.0.1", "url": "https://diamant-cloud.onrender.com/downloads/store.zip"}
     }
     app_info = ecosistema_apps.get(nombre_limpio) or ecosistema_apps.get(nombre_con_guiones)
     if app_info:
@@ -512,6 +512,7 @@ def panel_update():
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <title>Diamant OS - Panel de Actualizaciones OTA</title>
         <style>
             body { font-family: 'Segoe UI', sans-serif; background: #f4f5f7; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
@@ -521,79 +522,149 @@ def panel_update():
             input, button { width: 100%; padding: 11px; margin: 6px 0 15px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
             button { background: #4285F4; color: white; font-weight: bold; cursor: pointer; border: none; font-size: 15px; }
             button:hover { background: #3367d6; }
-            .hint { font-size: 12px; color: #666; margin-top: -10px; margin-bottom: 14px; }
+            button:disabled { background: #9abaf5; cursor: not-allowed; }
+            #estado { font-size: 13px; color: #333; background: #eef3fc; padding: 10px; border-radius: 8px; display: none; white-space: pre-line; }
         </style>
     </head>
     <body>
         <div class="card">
-            <h2>🚀 Lanzar Update OTA (3 Partes)</h2>
-            <p class="hint">Sube un ZIP único o divídelo en 3 partes para evitar límites de tamaño por petición.</p>
-            <form action="/subir_update" method="POST" enctype="multipart/form-data">
-                <label>Nueva Versión (ej: 1.0.0 bf9):</label>
-                <input type="text" name="nueva_version" placeholder="1.0.0 bf9" required>
+            <h2>🚀 Lanzar Update OTA Automática</h2>
+            <form id="formUpdate">
+                <label>Nueva Versión (ej: 1.0.0 bf10):</label>
+                <input type="text" id="nueva_version" placeholder="1.0.0 bf10" required>
 
-                <label>Parte 1 (o ZIP completo si no lo divides):</label>
-                <input type="file" name="parte_1" required>
-
-                <label>Parte 2 (opcional si subes ZIP único):</label>
-                <input type="file" name="parte_2">
-
-                <label>Parte 3 (opcional si subes ZIP único):</label>
-                <input type="file" name="parte_3">
+                <label>Archivo de Actualización (.zip):</label>
+                <input type="file" id="archivo_zip" accept=".zip" required>
 
                 <label>Clave de Desarrollador:</label>
-                <input type="password" name="admin_key" placeholder="Contraseña de admin" required>
+                <input type="password" id="admin_key" placeholder="Contraseña de admin" required>
 
-                <button type="submit">Publicar Actualización OTA</button>
+                <button type="submit" id="btnSubir">Dividir y Publicar OTA</button>
             </form>
+            <div id="estado"></div>
         </div>
+
+        <script>
+            const TAMANO_PARTE = 8 * 1024 * 1024; // 8 MB por trozo para no topar los 10 MB
+
+            document.getElementById("formUpdate").addEventListener("submit", async (e) => {
+                e.preventDefault();
+
+                const version = document.getElementById("nueva_version").value.trim();
+                const archivo = document.getElementById("archivo_zip").files[0];
+                const adminKey = document.getElementById("admin_key").value;
+                const btn = document.getElementById("btnSubir");
+                const estado = document.getElementById("estado");
+
+                if (!archivo) return;
+
+                const totalPartes = Math.ceil(archivo.size / TAMANO_PARTE);
+                const urlsSubidas = [];
+
+                btn.disabled = true;
+                estado.style.display = "block";
+                estado.textContent = `Archivo detectado: ${(archivo.size / (1024 * 1024)).toFixed(2)} MB -> ${totalPartes} parte(s).`;
+
+                try {
+                    for (let i = 0; i < totalPartes; i++) {
+                        const inicio = i * TAMANO_PARTE;
+                        const fin = Math.min(inicio + TAMANO_PARTE, archivo.size);
+                        const trozo = archivo.slice(inicio, fin);
+
+                        estado.textContent = `Subiendo parte ${i + 1} de ${totalPartes}...`;
+
+                        const formData = new FormData();
+                        formData.append("admin_key", adminKey);
+                        formData.append("indice", String(i + 1));
+                        formData.append("parte", trozo, `${archivo.name}.part${i + 1}`);
+
+                        const resp = await fetch("/subir_parte_ota", {
+                            method: "POST",
+                            body: formData
+                        });
+                        const data = await resp.json();
+
+                        if (!resp.ok || !data.ok) {
+                            throw new Error(data.error || `Error en parte ${i + 1}`);
+                        }
+                        urlsSubidas.push(data.url);
+                    }
+
+                    estado.textContent = "Todas las partes listas. Enviando petición final...";
+
+                    const finResp = await fetch("/finalizar_update_ota", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            nueva_version: version,
+                            admin_key: adminKey,
+                            urls: urlsSubidas
+                        })
+                    });
+                    const finData = await finResp.json();
+
+                    if (!finResp.ok || !finData.ok) {
+                        throw new Error(finData.error || "Error al finalizar actualización.");
+                    }
+
+                    alert(`✨ ¡Diamant OS Actualizado (${totalPartes} parte(s))!\\n\\nNueva versión: ${version}`);
+                    window.location.href = "/";
+                } catch (err) {
+                    estado.textContent = `❌ Error: ${err.message}`;
+                    btn.disabled = false;
+                }
+            });
+        </script>
     </body>
     </html>
     '''
 
 
-@app.route('/subir_update', methods=['POST'])
-def subir_update():
-    version = (request.form.get('nueva_version') or '').strip()
+@app.route('/subir_parte_ota', methods=['POST'])
+def subir_parte_ota():
     clave = request.form.get('admin_key')
+    indice = request.form.get('indice', type=int)
+    parte = request.files.get('parte')
 
     if clave != ADMIN_PASSWORD_UPDATE:
-        return '<script>alert("❌ Clave de desarrollador incorrecta."); window.history.back();</script>'
+        return jsonify({"ok": False, "error": "Clave de desarrollador incorrecta."}), 403
 
-    if not version:
-        return '<script>alert("❌ Falta la nueva versión."); window.history.back();</script>'
-
-    partes_recibidas = []
-    for campo in ['parte_1', 'parte_2', 'parte_3']:
-        archivo = request.files.get(campo)
-        if archivo and archivo.filename:
-            partes_recibidas.append(archivo)
-
-    # Compatibilidad con formulario antiguo si enviaba 'archivo_zip'
-    if not partes_recibidas:
-        archivo_unico = request.files.get('archivo_zip')
-        if archivo_unico and archivo_unico.filename:
-            partes_recibidas.append(archivo_unico)
-
-    if not partes_recibidas:
-        return '<script>alert("❌ Debes seleccionar al menos un archivo de actualización."); window.history.back();</script>'
+    if not indice or indice < 1 or not parte or not parte.filename:
+        return jsonify({"ok": False, "error": "Falta el índice o el archivo de la parte."}), 400
 
     try:
-        urls_partes = []
-        for idx, parte in enumerate(partes_recibidas, start=1):
-            nombre_parte = f"update_part_{idx}" if len(partes_recibidas) > 1 else "update.zip"
-            resultado_cloudinary = cloudinary.uploader.upload(
-                parte.stream,
-                folder="diamant_os_updates",
-                resource_type="raw",
-                public_id=nombre_parte,
-                access_mode="public",
-                overwrite=True
-            )
-            urls_partes.append(resultado_cloudinary['secure_url'])
+        resultado = cloudinary.uploader.upload(
+            parte.stream,
+            folder="diamant_os_updates",
+            resource_type="raw",
+            public_id=f"update_part_{indice}",
+            access_mode="public",
+            overwrite=True
+        )
+        return jsonify({
+            "ok": True,
+            "indice": indice,
+            "url": resultado["secure_url"]
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
-        valor_url_zip = "|".join(urls_partes)
 
+@app.route('/finalizar_update_ota', methods=['POST'])
+def finalizar_update_ota():
+    datos = request.json or {}
+    version = (datos.get('nueva_version') or '').strip()
+    clave = datos.get('admin_key')
+    urls = datos.get('urls') or []
+
+    if clave != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de desarrollador incorrecta."}), 403
+
+    if not version or not isinstance(urls, list) or len(urls) == 0:
+        return jsonify({"ok": False, "error": "Faltan datos de versión o partes."}), 400
+
+    try:
+        valor_url_zip = "|".join([str(u).strip() for u in urls if str(u).strip()])
         conexion = conectar_db()
         cursor = conexion.cursor()
         cursor.execute('''
@@ -605,14 +676,13 @@ def subir_update():
         cursor.close()
         conexion.close()
 
-        return f'''
-        <script>
-            alert("✨ ¡Diamant OS Actualizado ({len(urls_partes)} parte(s))!\\n\\nNueva versión: {version}");
-            window.location.href = "/";
-        </script>
-        '''
+        return jsonify({
+            "ok": True,
+            "version": version,
+            "partes": len(urls)
+        }), 200
     except Exception as e:
-        return f'<script>alert("⚠️ Error crítico: {str(e)}"); window.history.back();</script>'
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 # =====================================================================
@@ -770,7 +840,7 @@ def subir_app():
 
     pasa_la_ia = False
     try:
-        url_api = "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)"
+        url_api = "https://openrouter.ai/api/v1/chat/completions"
         encabezados = {
             "Authorization": f"Bearer {OPENROUTER_API_KEY}",
             "Content-Type": "application/json"
@@ -913,4 +983,3 @@ if __name__ == '__main__':
     inicializar_base_datos()
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
-
