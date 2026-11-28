@@ -100,7 +100,7 @@ def inicializar_base_datos():
         if cursor.fetchone()[0] == 0:
             cursor.execute('''
                 INSERT INTO ota_version (id, version, url_zip)
-                VALUES (1, '1.0.0 bf3', 'https://diamant-cloud.onrender.com/update.zip')
+                VALUES (1, '1.0.0 bf3', '')
             ''')
 
         conexion.commit()
@@ -256,9 +256,21 @@ def descargar_update_ota():
         resultado = cursor.fetchone()
         cursor.close()
         conexion.close()
-        if resultado and resultado[0] != "[https://diamant-cloud.onrender.com/](https://diamant-cloud.onrender.com/)":
-            return redirect(resultado[0])
-        return jsonify({"error": "El archivo de actualización no está configurado."}), 404
+
+        url_zip = (resultado[0] or "").strip() if resultado else ""
+        if not url_zip or not url_zip.startswith("http") or url_zip.rstrip("/").endswith("/update.zip"):
+            return jsonify({"error": "El archivo de actualización no está configurado."}), 404
+
+        resp = requests.get(url_zip, timeout=30)
+        if resp.status_code == 200 and resp.content:
+            return Response(
+                resp.content,
+                status=200,
+                mimetype='application/zip',
+                headers={"Content-Disposition": "attachment; filename=update.zip"}
+            )
+
+        return jsonify({"error": f"No se pudo obtener el ZIP desde el almacenamiento ({resp.status_code})."}), resp.status_code
     except Exception as e:
         return jsonify({"error": f"Error recuperando OTA: {str(e)}"}), 500
 
@@ -528,6 +540,7 @@ def subir_update():
             folder="diamant_os_updates",
             resource_type="raw",
             public_id="update.zip",
+            access_mode="public",
             overwrite=True
         )
         url_zip_persistente = resultado_cloudinary['secure_url']
@@ -755,6 +768,7 @@ def subir_app():
                 folder="diamant_store_uploads",
                 resource_type="raw",
                 public_id=nombre_archivo_cs,
+                access_mode="public",
                 overwrite=True
             )
             url_descarga_final = resultado['secure_url']
