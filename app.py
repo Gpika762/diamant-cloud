@@ -252,6 +252,7 @@ def generar_carrusel_automatico(apps_lista):
 
 def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_promo, temporada):
     if not SMTP_PASS or not destinatario:
+        print("⚠️ SMTP_PASS vacío o destinatario faltante.")
         return False
     try:
         msg = EmailMessage()
@@ -269,13 +270,12 @@ def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_p
         msg.set_content(cuerpo_texto)
 
         context = ssl.create_default_context()
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=20) as server:
-            server.starttls(context=context)
-            server.login(SMTP_USER, SMTP_PASS)
+        with smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=12, context=context) as server:
+            server.login(SMTP_USER, SMTP_PASS.replace(" ", ""))
             server.send_message(msg)
         return True
     except Exception as e:
-        print(f"❌ Error enviando correo promocional a {destinatario}: {e}")
+        print(f"❌ Error enviando correo promocional a {destinatario}: {type(e).__name__}: {e}")
         return False
 
 
