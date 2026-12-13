@@ -1,5 +1,6 @@
 import os
 import json
+import html
 import base64
 import requests
 import io
@@ -329,32 +330,135 @@ def generar_carrusel_automatico(apps_lista):
     return slides
 
 
-def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada):
-    texto_plano = (
-        f"Hola,\n\n"
-        f"{titulo_promo}\n"
-        f"Temporada: {temporada}\n\n"
-        f"{mensaje_promo}\n\n"
-        f"Visita Diamant Store: https://diamant-cloud.onrender.com/\n"
-    )
+def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destacadas=None):
+    apps_destacadas = apps_destacadas or []
+    lineas_texto = [
+        "DIAMANT STORE // NOVEDADES",
+        "=" * 32,
+        f"Temporada: {temporada}",
+        f"{titulo_promo}",
+        "",
+        mensaje_promo,
+    ]
+    if apps_destacadas:
+        lineas_texto.append("")
+        lineas_texto.append("Paquetes recientes:")
+        for item in apps_destacadas[:3]:
+            nombre_txt = item.get("nombre", "Módulo")
+            ver_txt = item.get("version", "1.0")
+            cat_txt = item.get("categoria") or "General"
+            lineas_texto.append(f"  - {nombre_txt} (v{ver_txt}) [{cat_txt}]")
+    lineas_texto.extend([
+        "",
+        "Abrir Diamant Store: https://diamant-cloud.onrender.com/",
+    ])
+    texto_plano = "\n".join(lineas_texto)
+
+    temp_safe = html.escape(str(temporada or "Normal"))
+    titulo_safe = html.escape(str(titulo_promo or "Novedades en Diamant Store"))
+    mensaje_safe = html.escape(str(mensaje_promo or ""))
+
+    if temporada == "Navidad":
+        acento = "#22c55e"
+        badge_bg = "#14532d"
+        badge_txt = "#bbf7d0"
+    elif temporada == "FinDeAno":
+        acento = "#a855f7"
+        badge_bg = "#3b0764"
+        badge_txt = "#e9d5ff"
+    else:
+        acento = "#0ea5e9"
+        badge_bg = "#082f49"
+        badge_txt = "#bae6fd"
+
+    filas_apps_html = ""
+    for item in apps_destacadas[:3]:
+        n_safe = html.escape(str(item.get("nombre", "Aplicación")))
+        v_safe = html.escape(str(item.get("version", "1.0")))
+        c_safe = html.escape(str(item.get("categoria") or "General"))
+        filas_apps_html += f"""
+        <tr>
+            <td style="padding:10px 12px;border-bottom:1px solid #1e293b;color:#f8fafc;font-size:13px;font-weight:700;">
+                {n_safe} <span style="color:#94a3b8;font-weight:500;">v{v_safe}</span>
+            </td>
+            <td style="padding:10px 12px;border-bottom:1px solid #1e293b;text-align:right;">
+                <span style="display:inline-block;padding:3px 8px;border-radius:999px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;">
+                    {c_safe}
+                </span>
+            </td>
+        </tr>
+        """
+
+    bloque_apps_html = ""
+    if filas_apps_html:
+        bloque_apps_html = f"""
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px 0;background:#090d16;border:1px solid #1e293b;border-radius:12px;border-collapse:separate;">
+            <tr>
+                <td colspan="2" style="padding:10px 12px 6px 12px;font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#94a3b8;">
+                    Destacados recientes
+                </td>
+            </tr>
+            {filas_apps_html}
+        </table>
+        """
 
     cuerpo_html = f"""
-    <div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0d14;color:#f4f7fb;padding:24px;border-radius:14px;max-width:560px;">
-        <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:#00d2ff;text-transform:uppercase;margin-bottom:8px;">
-            DIAMANT CLOUD // {temporada}
-        </div>
-        <h2 style="margin:0 0 10px 0;color:#ffffff;font-size:22px;">{titulo_promo}</h2>
-        <p style="margin:0 0 18px 0;color:#cbd5e1;line-height:1.55;font-size:14px;">{mensaje_promo}</p>
-        <a href="https://diamant-cloud.onrender.com/" style="display:inline-block;padding:10px 16px;background:#0a6ef2;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;">
-            Abrir Diamant Store
-        </a>
+    <div style="margin:0;padding:24px 12px;background-color:#06080f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background-color:#111623;border:1px solid #222b40;border-radius:18px;overflow:hidden;">
+            <tr>
+                <td style="height:4px;background:{acento};line-height:4px;font-size:4px;">&nbsp;</td>
+            </tr>
+            <tr>
+                <td style="padding:24px 26px 8px 26px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                        <tr>
+                            <td style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:{acento};text-transform:uppercase;">
+                                DIAMANT CLOUD // STORE
+                            </td>
+                            <td style="text-align:right;">
+                                <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:{badge_bg};color:{badge_txt};font-size:11px;font-weight:700;">
+                                    {temp_safe}
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:6px 26px 24px 26px;">
+                    <h1 style="margin:6px 0 10px 0;font-size:22px;line-height:1.28;color:#ffffff;font-weight:800;">
+                        {titulo_safe}
+                    </h1>
+                    <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#cbd5e1;">
+                        {mensaje_safe}
+                    </p>
+                    {bloque_apps_html}
+                    <table role="presentation" cellspacing="0" cellpadding="0">
+                        <tr>
+                            <td style="border-radius:11px;background:{acento};">
+                                <a href="https://diamant-cloud.onrender.com/" target="_blank" style="display:inline-block;padding:12px 20px;font-size:13px;font-weight:800;color:#06080f;text-decoration:none;border-radius:11px;">
+                                    Explorar Diamant Store →
+                                </a>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+            <tr>
+                <td style="padding:14px 26px;background-color:#0b0f19;border-top:1px solid #1b2234;font-size:11.5px;color:#64748b;">
+                    Mensaje automático de Diamant OS Cloud • <a href="https://diamant-cloud.onrender.com/" style="color:#94a3b8;text-decoration:none;">diamant-cloud.onrender.com</a>
+                </td>
+            </tr>
+        </table>
     </div>
     """
     return texto_plano, cuerpo_html
 
 
-def enviar_correo_promocional_brevo(destinatario, asunto, titulo_promo, mensaje_promo, temporada, sesion_http=None):
-    texto_plano, cuerpo_html = _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada)
+def enviar_correo_promocional_brevo(destinatario, asunto, titulo_promo, mensaje_promo, temporada, apps_destacadas=None, sesion_http=None):
+    texto_plano, cuerpo_html = _construir_cuerpos_promo(
+        titulo_promo, mensaje_promo, temporada, apps_destacadas=apps_destacadas
+    )
     return _enviar_via_brevo_api(
         destinatario=destinatario,
         asunto=asunto,
@@ -449,6 +553,7 @@ def ejecutar_campana_promocional(forzar=False):
                         titulo_promo,
                         mensaje_promo,
                         temporada,
+                        apps_destacadas=apps_recientes,
                         sesion_http=sesion_http,
                     )
                     if ok_envio:
@@ -1995,8 +2100,163 @@ def finalizar_update_ota():
 
 
 # =====================================================================
-# 🛒 DIAMANT SHOP: TIENDA, DETALLE DE APP Y GESTIÓN WEB
+# 🛒 DIAMANT SHOP: TIENDA, DETALLE DE APP Y GESTIÓN WEB + API UI
 # =====================================================================
+
+def _validar_codigo_csharp_ia(codigo):
+    """Retorna (True, '') si pasa o (False, mensaje_error) si la IA detecta error real."""
+    prompt_ia = f"""
+    Eres un compilador estricto de C# para Diamant OS. Tu única tarea es validar si el código tiene errores de sintaxis reales.
+    Responde OBLIGATORIAMENTE en este formato JSON puro:
+    {{
+        "valido": false,
+        "error_mensaje": "Detalle del error"
+    }} o {{
+        "valido": true,
+        "error_mensaje": ""
+    }}
+    Código C# a evaluar:
+    {codigo}
+    """
+    try:
+        url_api = "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)"
+        encabezados = {
+            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+            "Content-Type": "application/json"
+        }
+        cuerpo_peticion = {
+            "model": "google/gemini-2.5-flash",
+            "messages": [{"role": "user", "content": prompt_ia}],
+            "response_format": {"type": "json_object"}
+        }
+
+        respuesta = requests.post(url_api, headers=encabezados, json=cuerpo_peticion, timeout=12)
+        if respuesta.status_code == 200:
+            datos_ia = respuesta.json()
+            contenido_respuesta = datos_ia['choices'][0]['message']['content'].strip()
+            if "```" in contenido_respuesta:
+                contenido_respuesta = contenido_respuesta.split("```")[1]
+                if contenido_respuesta.startswith("json"):
+                    contenido_respuesta = contenido_respuesta[4:]
+                contenido_respuesta = contenido_respuesta.split("```")[0].strip()
+
+            resultado_revision = json.loads(contenido_respuesta)
+            if resultado_revision.get("valido") is False:
+                return False, resultado_revision.get("error_mensaje", "Error de sintaxis.")
+        return True, ""
+    except Exception:
+        return True, ""
+
+
+def _guardar_aplicacion_en_cloud(nombre, version, descripcion, categoria, pagina_web_app, codigo, autor):
+    nombre = (nombre or "").strip()
+    version = (version or "").strip()
+    descripcion = (descripcion or "").strip()
+    categoria = (categoria or "General").strip()
+    pagina_web_app = (pagina_web_app or "").strip()
+    codigo = codigo or ""
+    autor_limpio = normalizar_username(autor) or (autor or "").strip()
+
+    if not nombre or not version or not codigo.strip() or not autor_limpio:
+        return False, "Faltan campos obligatorios (nombre, version, codigo_fuente o autor).", 400
+
+    if pagina_web_app and not pagina_web_app.startswith(('http://', 'https://')):
+        pagina_web_app = 'https://' + pagina_web_app
+
+    url_descarga_final = ""
+    try:
+        nombre_archivo_cs = f"{nombre.lower().replace(' ', '_')}.cs"
+        archivo_simulado = io.BytesIO(codigo.encode('utf-8'))
+        resultado = cloudinary.uploader.upload(
+            archivo_simulado,
+            folder="diamant_store_uploads",
+            resource_type="raw",
+            public_id=nombre_archivo_cs,
+            access_mode="public",
+            overwrite=True
+        )
+        url_descarga_final = resultado.get('secure_url', '')
+    except Exception as storage_err:
+        url_descarga_final = f"error: {str(storage_err)}"
+
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute('''
+            INSERT INTO aplicaciones (nombre, version, descripcion, categoria, codigo_fuente, autor, url_descarga, pagina_web)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            RETURNING id, nombre, version, descripcion, categoria, autor, url_descarga, pagina_web, fecha_subida
+        ''', (nombre, version, descripcion, categoria, codigo, autor_limpio, url_descarga_final, pagina_web_app))
+        nueva_fila = cursor.fetchone()
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+        return True, dict(nueva_fila) if nueva_fila else {"nombre": nombre, "version": version, "url_descarga": url_descarga_final}, 201
+    except Exception as e:
+        return False, f"Error al guardar la app: {str(e)}", 500
+
+
+@app.route('/api/apps/subir', methods=['POST'])
+def api_subir_app_diamant_ui():
+    """Endpoint POST para subir aplicaciones desde Diamant UI / Diamant Store"""
+    datos = request.get_json(silent=True) or {}
+    form = request.form or {}
+
+    nombre = (datos.get('nombre') or form.get('nombre') or '').strip()
+    version = (datos.get('version') or form.get('version') or '').strip()
+    descripcion = (datos.get('descripcion') or form.get('descripcion') or '').strip()
+    categoria = (datos.get('categoria') or form.get('categoria') or 'General').strip()
+    pagina_web_app = (datos.get('pagina_web') or form.get('pagina_web') or '').strip()
+    codigo = datos.get('codigo_fuente') if 'codigo_fuente' in datos else form.get('codigo_fuente', '')
+    autor = (datos.get('autor') or datos.get('usuario') or datos.get('cuenta') or form.get('autor') or session.get('usuario') or '').strip()
+    password = datos.get('password') or form.get('password') or ''
+    validar_ia = bool(datos.get('validar_ia', True))
+
+    if not nombre or not version or not (codigo or '').strip():
+        return jsonify({"ok": False, "error": "Campos obligatorios incompletos (nombre, version, codigo_fuente)."}), 400
+
+    if not autor:
+        return jsonify({"ok": False, "error": "Debes indicar el autor o cuenta de Diamant Account."}), 401
+
+    username_autor = normalizar_username(autor)
+    if password:
+        try:
+            conexion = conectar_db()
+            cursor = conexion.cursor()
+            cursor.execute('SELECT password, estado_cuenta FROM usuarios WHERE username = %s', (username_autor,))
+            fila_user = cursor.fetchone()
+            cursor.close()
+            conexion.close()
+            if not fila_user or not check_password_hash(fila_user[0], password):
+                return jsonify({"ok": False, "error": "Credenciales de cuenta inválidas para publicar."}), 401
+            if (fila_user[1] or "activa") == "eliminada_temporal":
+                return jsonify({"ok": False, "error": "La cuenta está desactivada temporalmente."}), 403
+        except Exception as e:
+            return jsonify({"ok": False, "error": f"Error verificando cuenta: {str(e)}"}), 500
+
+    if validar_ia:
+        ok_ia, err_ia = _validar_codigo_csharp_ia(codigo)
+        if not ok_ia:
+            return jsonify({"ok": False, "error": f"Error de sintaxis C#: {err_ia}"}), 422
+
+    ok_save, payload_or_err, status_code = _guardar_aplicacion_en_cloud(
+        nombre=nombre,
+        version=version,
+        descripcion=descripcion,
+        categoria=categoria,
+        pagina_web_app=pagina_web_app,
+        codigo=codigo,
+        autor=username_autor,
+    )
+    if not ok_save:
+        return jsonify({"ok": False, "error": payload_or_err}), status_code
+
+    return jsonify({
+        "ok": True,
+        "message": "Aplicación publicada en Diamant Store",
+        "app": payload_or_err
+    }), 201
+
 
 @app.route('/', methods=['GET'])
 def pagina_web():
@@ -2137,93 +2397,31 @@ def subir_app():
     codigo = request.form.get('codigo_fuente')
     autor = session['usuario']
 
-    if pagina_web_app and not pagina_web_app.startswith(('http://', 'https://')):
-        pagina_web_app = 'https://' + pagina_web_app
+    if not nombre or not version or not (codigo or '').strip():
+        return '<script>alert("❌ Error: Campos obligatorios vacíos."); window.history.back();</script>'
 
-    prompt_ia = f"""
-    Eres un compilador estricto de C# para Diamant OS. Tu única tarea es validar si el código tiene errores de sintaxis reales.
-    Responde OBLIGATORIAMENTE en este formato JSON puro:
-    {{
-        "valido": false,
-        "error_mensaje": "Detalle del error"
-    }} o {{
-        "valido": true,
-        "error_mensaje": ""
-    }}
-    Código C# a evaluar:
-    {codigo}
-    """
+    ok_ia, err_ia = _validar_codigo_csharp_ia(codigo)
+    if not ok_ia:
+        error_formateado = err_ia.replace('"', '\\"').replace('\n', '\\n')
+        return f'''
+        <script>
+            alert("⚠️ Diamant OS Cloud Reviewer - Error:\\n\\n{error_formateado}");
+            window.history.back();
+        </script>
+        '''
 
-    pasa_la_ia = False
-    try:
-        url_api = "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)"
-        encabezados = {
-            "Authorization": f"Bearer {OPENROUTER_API_KEY}",
-            "Content-Type": "application/json"
-        }
-        cuerpo_peticion = {
-            "model": "google/gemini-2.5-flash",
-            "messages": [{"role": "user", "content": prompt_ia}],
-            "response_format": {"type": "json_object"}
-        }
-
-        respuesta = requests.post(url_api, headers=encabezados, json=cuerpo_peticion, timeout=12)
-        if respuesta.status_code == 200:
-            datos_ia = respuesta.json()
-            contenido_respuesta = datos_ia['choices'][0]['message']['content'].strip()
-            if "```" in contenido_respuesta:
-                contenido_respuesta = contenido_respuesta.split("```")[1]
-                if contenido_respuesta.startswith("json"):
-                    contenido_respuesta = contenido_respuesta[4:]
-                contenido_respuesta = contenido_respuesta.split("```")[0].strip()
-
-            resultado_revision = json.loads(contenido_respuesta)
-            if resultado_revision.get("valido") is False:
-                error_formateado = resultado_revision.get("error_mensaje", "Error de sintaxis.").replace('"', '\\"').replace('\n', '\\n')
-                return f'''
-                <script>
-                    alert("⚠️ Diamant OS Cloud Reviewer - Error:\\n\\n{error_formateado}");
-                    window.history.back();
-                </script>
-                '''
-            pasa_la_ia = True
-        else:
-            pasa_la_ia = True
-    except Exception:
-        pasa_la_ia = True
-
-    if pasa_la_ia and nombre and version and codigo:
-        url_descarga_final = ""
-        try:
-            nombre_archivo_cs = f"{nombre.lower().replace(' ', '_')}.cs"
-            archivo_simulado = io.BytesIO(codigo.encode('utf-8'))
-            resultado = cloudinary.uploader.upload(
-                archivo_simulado,
-                folder="diamant_store_uploads",
-                resource_type="raw",
-                public_id=nombre_archivo_cs,
-                access_mode="public",
-                overwrite=True
-            )
-            url_descarga_final = resultado['secure_url']
-        except Exception as storage_err:
-            url_descarga_final = f"error: {str(storage_err)}"
-
-        try:
-            conexion = conectar_db()
-            cursor = conexion.cursor()
-            cursor.execute('''
-                INSERT INTO aplicaciones (nombre, version, descripcion, categoria, codigo_fuente, autor, url_descarga, pagina_web)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-            ''', (nombre, version, descripcion, categoria, codigo, autor, url_descarga_final, pagina_web_app))
-            conexion.commit()
-            cursor.close()
-            conexion.close()
-            return redirect(url_for('pagina_web'))
-        except Exception as e:
-            return f"<h3>Error al guardar la app: {str(e)}</h3>"
-
-    return '<script>alert("❌ Error: Campos obligatorios vacíos."); window.history.back();</script>'
+    ok_save, resultado_or_err, _ = _guardar_aplicacion_en_cloud(
+        nombre=nombre,
+        version=version,
+        descripcion=descripcion,
+        categoria=categoria,
+        pagina_web_app=pagina_web_app,
+        codigo=codigo,
+        autor=autor,
+    )
+    if ok_save:
+        return redirect(url_for('pagina_web'))
+    return f"<h3>{resultado_or_err}</h3>"
 
 
 @app.route('/eliminar/<int:app_id>')
