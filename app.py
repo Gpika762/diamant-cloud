@@ -86,11 +86,13 @@ def inicializar_base_datos():
                 password TEXT NOT NULL,
                 correo_recuperacion TEXT,
                 mote TEXT,
-                avatar_url TEXT
+                avatar_url TEXT,
+                estado_cuenta TEXT DEFAULT 'activa'
             )
         ''')
         cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS mote TEXT')
         cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS avatar_url TEXT')
+        cursor.execute("ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS estado_cuenta TEXT DEFAULT 'activa'")
 
         # Tabla control de actualizaciones OTA
         cursor.execute('''
@@ -368,7 +370,10 @@ def check_diamant_account():
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT username, mote, avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
+        cursor.execute(
+            'SELECT username, mote, avatar_url, estado_cuenta FROM usuarios WHERE username = %s',
+            (username_limpio,)
+        )
         resultado = cursor.fetchone()
         cursor.close()
         conexion.close()
@@ -379,6 +384,7 @@ def check_diamant_account():
                 "cuenta_completa": f"{username_limpio}@diamantaccount.com",
                 "mote": resultado[1] or username_limpio,
                 "avatar_url": resultado[2] or "",
+                "estado_cuenta": resultado[3] or "activa",
                 "message": "La cuenta existe. Proceder al login."
             }), 200
         return jsonify({
@@ -400,7 +406,7 @@ def auth_diamant_account():
         conexion = conectar_db()
         cursor = conexion.cursor()
         cursor.execute(
-            'SELECT password, correo_recuperacion, mote, avatar_url FROM usuarios WHERE username = %s',
+            'SELECT password, correo_recuperacion, mote, avatar_url, estado_cuenta FROM usuarios WHERE username = %s',
             (username_limpio,)
         )
         resultado = cursor.fetchone()
@@ -408,6 +414,14 @@ def auth_diamant_account():
         conexion.close()
 
         if resultado and check_password_hash(resultado[0], password):
+            estado = resultado[4] or "activa"
+            if estado == "eliminada_temporal":
+                return jsonify({
+                    "auth": False,
+                    "estado_cuenta": estado,
+                    "message": "Esta cuenta está eliminada temporalmente."
+                }), 403
+
             correo_respaldo = resultado[1] or ""
             mote_actual = resultado[2] if resultado[2] else username_limpio
             avatar_actual = resultado[3] or ""
@@ -424,6 +438,7 @@ def auth_diamant_account():
                 "cuenta": f"{username_limpio}@diamantaccount.com",
                 "mote": mote_actual,
                 "avatar_url": avatar_actual,
+                "estado_cuenta": estado,
                 "correo_respaldo": correo_respaldo or "No asignado"
             }), 200
 
@@ -479,8 +494,8 @@ def registrar_diamant_account():
         password_encriptada = generate_password_hash(password)
         cursor.execute(
             '''
-            INSERT INTO usuarios (username, password, correo_recuperacion, mote, avatar_url)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO usuarios (username, password, correo_recuperacion, mote, avatar_url, estado_cuenta)
+            VALUES (%s, %s, %s, %s, %s, 'activa')
             ''',
             (username_limpio, password_encriptada, correo_respaldo, mote_final, avatar_url_final)
         )
@@ -493,6 +508,7 @@ def registrar_diamant_account():
             "cuenta": f"{username_limpio}@diamantaccount.com",
             "mote": mote_final,
             "avatar_url": avatar_url_final,
+            "estado_cuenta": "activa",
             "message": "¡Cuenta del Kernel creada con éxito en la nube!"
         }), 201
     except psycopg2.IntegrityError:
@@ -513,7 +529,7 @@ def obtener_perfil_diamant_account():
         conexion = conectar_db()
         cursor = conexion.cursor()
         cursor.execute(
-            'SELECT username, correo_recuperacion, mote, avatar_url FROM usuarios WHERE username = %s',
+            'SELECT username, correo_recuperacion, mote, avatar_url, estado_cuenta FROM usuarios WHERE username = %s',
             (username_limpio,)
         )
         fila = cursor.fetchone()
@@ -529,7 +545,8 @@ def obtener_perfil_diamant_account():
             "cuenta": f"{fila[0]}@diamantaccount.com",
             "correo_respaldo": fila[1] or "",
             "mote": fila[2] if fila[2] else fila[0],
-            "avatar_url": fila[3] or ""
+            "avatar_url": fila[3] or "",
+            "estado_cuenta": fila[4] or "activa"
         }), 200
     except Exception as e:
         return jsonify({"ok": False, "message": f"Error al leer perfil: {str(e)}"}), 500
@@ -594,6 +611,57 @@ def actualizar_perfil_diamant_account():
         return jsonify({"ok": False, "message": f"Error actualizando perfil: {str(e)}"}), 500
 
 
+@app.route('/api/diamant_account/estado_cuenta', methods=['POST'])
+def gestionar_eliminacion_diamant_account():
+    datos = request.json or {}
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
+    password = datos.get('password', '')
+    tipo_eliminacion = (datos.get('tipo') or 'permanente').strip().lower()
+
+    if not username_limpio or not password:
+        return jsonify({"ok": False, "message": "Debes ingresar cuenta y contraseña."}), 400
+
+    if tipo_eliminacion not in ("temporal", "permanente"):
+        return jsonify({"ok": False, "message": "Tipo de eliminación no válido."}), 400
+
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute('SELECT password, avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
+        fila = cursor.fetchone()
+
+        if not fila or not check_password_hash(fila[0], password):
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "Contraseña incorrecta."}), 401
+
+        if tipo_eliminacion == "temporal":
+            cursor.execute(
+                "UPDATE usuarios SET estado_cuenta = 'eliminada_temporal' WHERE username = %s",
+                (username_limpio,)
+            )
+            conexion.commit()
+            cursor.close()
+            conexion.close()
+            codigos_2fa_temporales.pop(username_limpio, None)
+            return jsonify({"ok": True, "message": "Cuenta desactivada temporalmente."}), 200
+
+        try:
+            cloudinary.uploader.destroy(f"diamant_avatars/avatar_{username_limpio}", resource_type="image")
+        except Exception:
+            pass
+
+        cursor.execute('DELETE FROM usuarios WHERE username = %s', (username_limpio,))
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+
+        codigos_2fa_temporales.pop(username_limpio, None)
+        return jsonify({"ok": True, "message": "Cuenta eliminada permanentemente."}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Error en el servidor: {str(e)}"}), 500
+
+
 @app.route('/api/diamant_account/eliminar_cuenta', methods=['POST'])
 def eliminar_diamant_account():
     datos = request.json or {}
@@ -639,7 +707,9 @@ def panel_cuentas():
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT username, correo_recuperacion, mote, avatar_url FROM usuarios ORDER BY username ASC')
+        cursor.execute(
+            'SELECT username, correo_recuperacion, mote, avatar_url, estado_cuenta FROM usuarios ORDER BY username ASC'
+        )
         lista_usuarios = cursor.fetchall()
         cursor.close()
         conexion.close()
@@ -650,13 +720,18 @@ def panel_cuentas():
     for user in lista_usuarios:
         correo_rec = user[1] if user[1] else '<span style="color: #ecc94b;">⚠️ Sin correo asignado</span>'
         mote_txt = user[2] if user[2] else user[0]
+        estado_txt = user[4] if len(user) > 4 and user[4] else "activa"
+        badge_estado = (
+            "<span style='color:#fbbf24;font-size:12px;'> • ⏳ Temporal</span>"
+            if estado_txt == "eliminada_temporal" else ""
+        )
         avatar_html = (
             f'<img src="{user[3]}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">'
             if user[3] else '👤 '
         )
         filas_tabla += (
             f"<tr><td>{avatar_html}<strong>{mote_txt}</strong> "
-            f"<small style='color:#9ca3af;'>({user[0]}@diamantaccount.com)</small></td>"
+            f"<small style='color:#9ca3af;'>({user[0]}@diamantaccount.com)</small>{badge_estado}</td>"
             f"<td>📧 {correo_rec}</td></tr>"
         )
 
@@ -962,7 +1037,7 @@ def login():
             try:
                 password_encriptada = generate_password_hash(password)
                 cursor.execute(
-                    'INSERT INTO usuarios (username, password, mote) VALUES (%s, %s, %s)',
+                    "INSERT INTO usuarios (username, password, mote, estado_cuenta) VALUES (%s, %s, %s, 'activa')",
                     (username, password_encriptada, username)
                 )
                 conexion.commit()
@@ -972,9 +1047,13 @@ def login():
                 conexion.close()
                 return '<script>alert("El nombre de usuario ya existe."); window.history.back();</script>'
         else:
-            cursor.execute('SELECT password FROM usuarios WHERE username = %s', (username,))
+            cursor.execute('SELECT password, estado_cuenta FROM usuarios WHERE username = %s', (username,))
             resultado = cursor.fetchone()
             if resultado and check_password_hash(resultado[0], password):
+                if (resultado[1] or "activa") == "eliminada_temporal":
+                    cursor.close()
+                    conexion.close()
+                    return '<script>alert("Esta cuenta está eliminada temporalmente."); window.history.back();</script>'
                 session['usuario'] = username
             else:
                 cursor.close()
