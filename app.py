@@ -249,34 +249,57 @@ def generar_carrusel_automatico(apps_lista):
 
     return slides
 
+def _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, temporada):
+    msg = EmailMessage()
+    msg["Subject"] = asunto
+    msg["From"] = f"Diamant Store <{SMTP_USER}>"
+    msg["To"] = destinatario
 
-def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_promo, temporada):
+    texto_plano = (
+        f"Hola,\n\n"
+        f"{titulo_promo}\n"
+        f"Temporada: {temporada}\n\n"
+        f"{mensaje_promo}\n\n"
+        f"Visita Diamant Store: https://diamant-cloud.onrender.com/\n"
+    )
+    msg.set_content(texto_plano)
+
+    cuerpo_html = f"""
+    <div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0d14;color:#f4f7fb;padding:24px;border-radius:14px;max-width:560px;">
+        <div style="font-size:11px;font-weight:800;letter-spacing:1px;color:#00d2ff;text-transform:uppercase;margin-bottom:8px;">
+            DIAMANT CLOUD // {temporada}
+        </div>
+        <h2 style="margin:0 0 10px 0;color:#ffffff;font-size:22px;">{titulo_promo}</h2>
+        <p style="margin:0 0 18px 0;color:#cbd5e1;line-height:1.55;font-size:14px;">{mensaje_promo}</p>
+        <a href="https://diamant-cloud.onrender.com/" style="display:inline-block;padding:10px 16px;background:#0a6ef2;color:#ffffff;text-decoration:none;border-radius:10px;font-weight:700;font-size:13px;">
+            Abrir Diamant Store
+        </a>
+    </div>
+    """
+    msg.add_alternative(cuerpo_html, subtype="html")
+    return msg
+
+
+def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_promo, temporada, servidor_existente=None):
     if not SMTP_PASS or not destinatario:
-        print("⚠️ SMTP_PASS vacío o destinatario faltante.")
-        return False
-    try:
-        msg = EmailMessage()
-        msg["Subject"] = asunto
-        msg["From"] = f"Diamant Store <{SMTP_USER}>"
-        msg["To"] = destinatario
+        return False, "SMTP_PASS vacío o destinatario faltante"
 
-        cuerpo_texto = (
-            f"Hola,\n\n"
-            f"{titulo_promo}\n"
-            f"Temporada: {temporada}\n\n"
-            f"{mensaje_promo}\n\n"
-            f"Visita Diamant Store: https://diamant-cloud.onrender.com/\n"
-        )
-        msg.set_content(cuerpo_texto)
+    try:
+        msg = _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, temporada)
+
+        if servidor_existente is not None:
+            servidor_existente.send_message(msg)
+            return True, ""
 
         context = ssl.create_default_context()
         with smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=12, context=context) as server:
             server.login(SMTP_USER, SMTP_PASS.replace(" ", ""))
             server.send_message(msg)
-        return True
+        return True, ""
     except Exception as e:
-        print(f"❌ Error enviando correo promocional a {destinatario}: {type(e).__name__}: {e}")
-        return False
+        detalle = f"{type(e).__name__}: {e}"
+        print(f"❌ Error enviando correo promocional a {destinatario}: {detalle}")
+        return False, detalle
 
 
 def ejecutar_campana_promocional(forzar=False):
@@ -307,7 +330,13 @@ def ejecutar_campana_promocional(forzar=False):
             if cursor.fetchone():
                 cursor.close()
                 conexion.close()
-                return {"ok": True, "enviados": 0, "total_elegibles": 0, "temporada": temporada, "motivo": "Ya enviada hoy para esta temporada"}
+                return {
+                    "ok": True,
+                    "enviados": 0,
+                    "total_elegibles": 0,
+                    "temporada": temporada,
+                    "motivo": "Ya enviada hoy para esta temporada"
+                }
 
         cursor.execute("SELECT nombre, version, categoria FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
         apps_recientes = [dict(r) for r in cursor.fetchall()]
@@ -339,11 +368,26 @@ def ejecutar_campana_promocional(forzar=False):
             titulo_promo = "Actualizaciones y apps destacadas en Diamant Store"
             mensaje_promo = f"Échales un vistazo a: {resumen_apps}."
 
+        destinos = [(cta.get("correo_recuperacion") or "").strip() for cta in cuentas if (cta.get("correo_recuperacion") or "").strip()]
         enviados = 0
-        for cta in cuentas:
-            destino = (cta.get("correo_recuperacion") or "").strip()
-            if destino and enviar_correo_promocional_smtp(destino, asunto, titulo_promo, mensaje_promo, temporada):
-                enviados += 1
+        ultimo_error = ""
+
+        if destinos:
+            try:
+                context = ssl.create_default_context()
+                with smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=12, context=context) as server:
+                    server.login(SMTP_USER, SMTP_PASS.replace(" ", ""))
+                    for destino in destinos:
+                        ok_envio, err_envio = enviar_correo_promocional_smtp(
+                            destino, asunto, titulo_promo, mensaje_promo, temporada, servidor_existente=server
+                        )
+                        if ok_envio:
+                            enviados += 1
+                        elif not ultimo_error:
+                            ultimo_error = err_envio
+            except Exception as conn_err:
+                ultimo_error = f"{type(conn_err).__name__}: {conn_err}"
+                print(f"❌ Error de conexión SMTP en campaña: {ultimo_error}")
 
         if not forzar:
             cursor.execute(
@@ -354,16 +398,20 @@ def ejecutar_campana_promocional(forzar=False):
         conexion.commit()
         cursor.close()
         conexion.close()
-        return {
+
+        respuesta = {
             "ok": True,
             "enviados": enviados,
-            "total_elegibles": len(cuentas),
+            "total_elegibles": len(destinos),
             "temporada": temporada
         }
+        if enviados == 0 and ultimo_error:
+            respuesta["error"] = ultimo_error
+            respuesta["ok"] = False
+        return respuesta
     except Exception as e:
         print(f"❌ Error en campaña promocional: {e}")
         return {"ok": False, "error": str(e)}
-
 
 def iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600):
     global _hilo_promos_iniciado
