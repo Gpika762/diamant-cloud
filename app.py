@@ -400,28 +400,36 @@ def panel_promos():
     except Exception as e:
         error_db = str(e)
 
+    total_cuentas = len(cuentas_lista)
+    listas_count = 0
     filas_html = ""
+
     for cta in cuentas_lista:
         correo = (cta.get("correo_recuperacion") or "").strip()
         estado = cta.get("estado_cuenta") or "activa"
         elegible = (estado == "activa" and bool(correo))
+        if elegible:
+            listas_count += 1
         estado_texto = (
-            "<span style='color:#00ca71;font-weight:700;'>Lista para recibir</span>"
+            "<span style='color:#00e676;font-weight:800;'>● Lista para recibir</span>"
             if elegible
-            else "<span style='color:#ff9500;font-weight:700;'>No recibe (revisar correo o estado)</span>"
+            else "<span style='color:#ff9f1c;font-weight:800;'>▲ No recibe (revisar correo/estado)</span>"
         )
         filas_html += (
             f"<tr>"
-            f"<td><strong>{cta.get('mote') or cta.get('username')}</strong> <small style='color:#7c8491;'>({cta.get('username')})</small></td>"
-            f"<td>{correo if correo else '<span style=\"color:#7c8491;\">Sin correo</span>'}</td>"
+            f"<td><strong>{cta.get('mote') or cta.get('username')}</strong> <span style='color:#7f889c;font-family:monospace;font-size:12px;'>({cta.get('username')})</span></td>"
+            f"<td style='font-family:monospace;font-size:12.5px;'>{correo if correo else '<span style=\"color:#7f889c;\">Sin correo</span>'}</td>"
             f"<td>{estado_texto}</td>"
             f"</tr>"
         )
 
     if not filas_html:
-        filas_html = "<tr><td colspan='3' style='text-align:center;color:#7c8491;'>No hay cuentas registradas todavía.</td></tr>"
+        filas_html = "<tr><td colspan='3' style='text-align:center;color:#7f889c;padding:22px;'>No hay cuentas registradas todavía.</td></tr>"
 
-    aviso_error = f"<div style='background:rgba(255,59,48,0.15);border:1px solid #ff3b30;padding:12px;border-radius:10px;margin-bottom:16px;color:#ff9b95;'>Error DB: {error_db}</div>" if error_db else ""
+    aviso_error = (
+        f"<div style='background:rgba(255,42,85,0.14);border:1px solid rgba(255,42,85,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#ff9bb0;font-size:13px;'>Error DB: {error_db}</div>"
+        if error_db else ""
+    )
 
     return f'''
     <!DOCTYPE html>
@@ -429,33 +437,226 @@ def panel_promos():
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Panel de Campañas - Diamant Cloud</title>
+        <title>Panel Promos // Diamant Cloud</title>
         <style>
-            body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #0b0c10; color: #fff; margin: 0; padding: 30px 18px; display: flex; justify-content: center; }}
-            .card {{ background: #16171d; border: 1px solid #23252f; border-radius: 22px; padding: 28px; width: 100%; max-width: 780px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }}
-            h1 {{ margin: 0 0 6px 0; font-size: 24px; color: #38bdf8; }}
-            p.sub {{ margin: 0 0 22px 0; color: #94a3b8; font-size: 14px; }}
-            .row {{ display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }}
-            input {{ flex: 1; min-width: 220px; padding: 12px 14px; border-radius: 12px; border: 1px solid #23252f; background: #242731; color: #fff; font-size: 14px; }}
-            button {{ padding: 12px 20px; border-radius: 12px; border: none; background: #0a6ef2; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }}
-            button:hover {{ background: #0056c6; }}
-            .resultado {{ display: none; padding: 14px; border-radius: 12px; margin-bottom: 20px; font-size: 14px; white-space: pre-line; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 10px; }}
-            th, td {{ padding: 12px; border-bottom: 1px solid #23252f; text-align: left; font-size: 13.5px; }}
-            th {{ color: #94a3b8; background: #1e2029; }}
-            .volver {{ display: inline-block; margin-top: 22px; color: #60a5fa; text-decoration: none; font-weight: 600; font-size: 14px; }}
+            * {{ box-sizing: border-box; }}
+            body {{
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+                background-color: #07080c;
+                background-image:
+                    radial-gradient(circle at 18% 12%, rgba(0, 210, 255, 0.08), transparent 36%),
+                    radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.08), transparent 40%);
+                color: #f4f7fb;
+                margin: 0;
+                padding: 32px 18px 56px 18px;
+                display: flex;
+                justify-content: center;
+                min-height: 100vh;
+            }}
+            .card {{
+                background: #131620;
+                border: 1px solid #222738;
+                border-radius: 24px;
+                padding: 28px;
+                width: 100%;
+                max-width: 840px;
+                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+            }}
+            .top-bar {{
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 12px;
+                flex-wrap: wrap;
+                margin-bottom: 18px;
+            }}
+            .chip {{
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 0.9px;
+                text-transform: uppercase;
+                color: #07080c;
+                background: linear-gradient(90deg, #00d2ff, #a855f7);
+                padding: 4px 10px;
+                border-radius: 7px;
+            }}
+            .stats {{
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+                font-size: 12.5px;
+                color: #cbd5e1;
+            }}
+            .stat-pill {{
+                background: #1b1f2d;
+                border: 1px solid #262c40;
+                padding: 5px 11px;
+                border-radius: 999px;
+                font-weight: 700;
+            }}
+            h1 {{
+                margin: 0 0 6px 0;
+                font-size: 26px;
+                font-weight: 900;
+                letter-spacing: -0.4px;
+                background: linear-gradient(90deg, #ffffff, #00d2ff);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+            }}
+            p.sub {{
+                margin: 0 0 22px 0;
+                color: #7f889c;
+                font-size: 14px;
+            }}
+            .btn-wrap {{
+                display: flex;
+                flex-direction: column;
+                gap: 11px;
+                margin-bottom: 18px;
+            }}
+            .row {{
+                display: flex;
+                gap: 12px;
+                flex-wrap: wrap;
+            }}
+            input {{
+                flex: 1;
+                min-width: 220px;
+                padding: 12px 15px;
+                border-radius: 12px;
+                border: 1px solid #222738;
+                background: #1b1f2d;
+                color: #ffffff;
+                font-size: 14px;
+            }}
+            input:focus {{
+                outline: none;
+                border-color: #00d2ff;
+                box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
+            }}
+            button.send-btn {{
+                padding: 12px 22px;
+                border-radius: 12px;
+                border: none;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
+                color: #ffffff;
+                font-weight: 800;
+                font-size: 14px;
+                cursor: pointer;
+                box-shadow: 0 6px 18px rgba(0, 210, 255, 0.25);
+                transition: transform 0.15s ease;
+            }}
+            button.send-btn:hover:not(:disabled) {{
+                transform: translateY(-1px);
+            }}
+            .progreso-box {{
+                display: none;
+                background: #0e1017;
+                border: 1px solid #262d42;
+                border-radius: 14px;
+                padding: 13px 15px;
+            }}
+            .progreso-meta {{
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 13px;
+                color: #cbd5e1;
+                margin-bottom: 8px;
+                gap: 10px;
+            }}
+            .progreso-tiempo {{
+                font-family: 'Consolas', monospace;
+                color: #00d2ff;
+                font-weight: 700;
+            }}
+            .barra-track {{
+                width: 100%;
+                height: 10px;
+                background: #1b1f2d;
+                border-radius: 999px;
+                overflow: hidden;
+            }}
+            .barra-fill {{
+                height: 100%;
+                width: 15%;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff, #00e676);
+                border-radius: 999px;
+                transition: width 0.35s ease;
+            }}
+            .resultado {{
+                display: none;
+                padding: 14px 16px;
+                border-radius: 13px;
+                margin-bottom: 20px;
+                font-size: 14px;
+                font-weight: 600;
+                white-space: pre-line;
+            }}
+            table {{
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 8px;
+                background: #0e1017;
+                border-radius: 14px;
+                overflow: hidden;
+                border: 1px solid #222738;
+            }}
+            th, td {{
+                padding: 12px 14px;
+                border-bottom: 1px solid #1b1f2d;
+                text-align: left;
+                font-size: 13.5px;
+            }}
+            th {{
+                color: #9aa3b8;
+                background: #161925;
+                font-size: 11.5px;
+                text-transform: uppercase;
+                letter-spacing: 0.7px;
+            }}
+            tr:last-child td {{ border-bottom: none; }}
+            .volver {{
+                display: inline-block;
+                margin-top: 22px;
+                color: #00d2ff;
+                text-decoration: none;
+                font-weight: 700;
+                font-size: 14px;
+            }}
         </style>
     </head>
     <body>
         <div class="card">
-            <h1>📣 Panel de Correos Promocionales</h1>
-            <p class="sub">Envía campañas de prueba a las cuentas activas que tengan correo de respaldo.</p>
-            {aviso_error}
-            <div class="row">
-                <input type="password" id="adminKey" placeholder="Clave admin (ej: diamant_admin_os_2026)">
-                <button type="button" onclick="enviarCampana()">🚀 Enviar correos ahora</button>
+            <div class="top-bar">
+                <span class="chip">Diamant Mailer // OS Core</span>
+                <div class="stats">
+                    <span class="stat-pill">Cuentas: {total_cuentas}</span>
+                    <span class="stat-pill" style="color:#00e676;">Listas SMTP: {listas_count}</span>
+                </div>
             </div>
+            <h1>Panel de Correos Promocionales</h1>
+            <p class="sub">Dispara campañas de prueba y monitorea el progreso SMTP en vivo.</p>
+            {aviso_error}
+
+            <div class="btn-wrap">
+                <div class="row">
+                    <input type="password" id="adminKey" placeholder="Clave admin (ej: diamant_admin_os_2026)">
+                    <button type="button" id="btnEnviar" class="send-btn" onclick="enviarCampana()">🚀 Enviar correos ahora</button>
+                </div>
+                <div id="progresoBox" class="progreso-box">
+                    <div class="progreso-meta">
+                        <span id="progresoTexto">Preparando envío...</span>
+                        <span id="progresoTiempo" class="progreso-tiempo">0.0s</span>
+                    </div>
+                    <div class="barra-track">
+                        <div id="barraFill" class="barra-fill"></div>
+                    </div>
+                </div>
+            </div>
+
             <div id="resultadoBox" class="resultado"></div>
+
             <table>
                 <thead>
                     <tr>
@@ -466,17 +667,48 @@ def panel_promos():
                 </thead>
                 <tbody>{filas_html}</tbody>
             </table>
+
             <a href="/" class="volver">← Volver a Diamant Store</a>
         </div>
+
         <script>
             async function enviarCampana() {{
                 const adminKey = document.getElementById('adminKey').value.trim();
+                const btn = document.getElementById('btnEnviar');
                 const box = document.getElementById('resultadoBox');
-                box.style.display = 'block';
-                box.style.background = 'rgba(10, 110, 242, 0.14)';
-                box.style.border = '1px solid rgba(10, 110, 242, 0.4)';
-                box.style.color = '#93c5fd';
-                box.textContent = 'Enviando campaña...';
+                const progresoBox = document.getElementById('progresoBox');
+                const progresoTexto = document.getElementById('progresoTexto');
+                const progresoTiempo = document.getElementById('progresoTiempo');
+                const barraFill = document.getElementById('barraFill');
+
+                btn.disabled = true;
+                btn.style.opacity = '0.65';
+                btn.style.cursor = 'not-allowed';
+                box.style.display = 'none';
+
+                progresoBox.style.display = 'block';
+                let ancho = 15;
+                barraFill.style.width = ancho + '%';
+                progresoTexto.textContent = 'Conectando con Diamant Cloud...';
+
+                const inicio = performance.now();
+                const crono = setInterval(() => {{
+                    const segs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    progresoTiempo.textContent = segs + 's';
+
+                    if (ancho < 88) {{
+                        ancho += (ancho < 50) ? 7 : 2.5;
+                        barraFill.style.width = Math.min(ancho, 88) + '%';
+                    }}
+
+                    if (segs >= 2 && segs < 6) {{
+                        progresoTexto.textContent = 'Enviando correos por Gmail SMTP...';
+                    }} else if (segs >= 6 && segs < 15) {{
+                        progresoTexto.textContent = 'Servidor ocupado enviando lote, sigue activo...';
+                    }} else if (segs >= 15) {{
+                        progresoTexto.textContent = 'Aún procesando en segundo plano, aguanta un toque...';
+                    }}
+                }}, 250);
 
                 try {{
                     const resp = await fetch('/api/store/enviar_promo', {{
@@ -485,27 +717,47 @@ def panel_promos():
                         body: JSON.stringify({{ admin_key: adminKey, forzar: true }})
                     }});
                     const data = await resp.json();
+
+                    clearInterval(crono);
+                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    progresoTiempo.textContent = totalSegs + 's';
+                    barraFill.style.width = '100%';
+                    progresoTexto.textContent = 'Envío finalizado';
+
+                    box.style.display = 'block';
                     if (resp.ok && data.ok) {{
-                        box.style.background = 'rgba(0, 202, 113, 0.14)';
-                        box.style.border = '1px solid rgba(0, 202, 113, 0.4)';
+                        box.style.background = 'rgba(0, 230, 118, 0.14)';
+                        box.style.border = '1px solid rgba(0, 230, 118, 0.4)';
                         box.style.color = '#7ef9c0';
-                        box.textContent = `Listo -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}`;
+                        box.textContent = `Listo en ${{totalSegs}}s -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}`;
                     }} else {{
-                        box.style.background = 'rgba(255, 59, 48, 0.14)';
-                        box.style.border = '1px solid rgba(255, 59, 48, 0.4)';
-                        box.style.color = '#ff9b95';
-                        box.textContent = `Error -> ${{data.error || 'No se pudo enviar'}}`;
+                        box.style.background = 'rgba(255, 42, 85, 0.14)';
+                        box.style.border = '1px solid rgba(255, 42, 85, 0.4)';
+                        box.style.color = '#ff9bb0';
+                        box.textContent = `Error tras ${{totalSegs}}s -> ${{data.error || 'No se pudo enviar'}}`;
                     }}
                 }} catch (err) {{
-                    box.style.background = 'rgba(255, 59, 48, 0.14)';
-                    box.style.border = '1px solid rgba(255, 59, 48, 0.4)';
-                    box.style.color = '#ff9b95';
-                    box.textContent = `Error de red -> ${{err.message}}`;
+                    clearInterval(crono);
+                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    progresoTiempo.textContent = totalSegs + 's';
+                    barraFill.style.width = '100%';
+                    progresoTexto.textContent = 'Error de conexión';
+
+                    box.style.display = 'block';
+                    box.style.background = 'rgba(255, 42, 85, 0.14)';
+                    box.style.border = '1px solid rgba(255, 42, 85, 0.4)';
+                    box.style.color = '#ff9bb0';
+                    box.textContent = `Error de red tras ${{totalSegs}}s -> ${{err.message}}`;
+                }} finally {{
+                    btn.disabled = false;
+                    btn.style.opacity = '1';
+                    btn.style.cursor = 'pointer';
                 }}
             }}
         </script>
     </body>
     </html>
+    '''
     '''
 
 # =====================================================================
