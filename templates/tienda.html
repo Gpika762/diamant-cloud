@@ -70,7 +70,8 @@
 
         .nav-tabs {
             display: flex;
-            gap: 15px;
+            gap: 12px;
+            flex-wrap: wrap;
         }
 
         .tab-btn {
@@ -430,6 +431,76 @@
             box-shadow: 0 4px 15px rgba(10, 110, 242, 0.4);
         }
 
+        /* 🔐 GESTIÓN DE CUENTAS EN LA NUBE */
+        .account-panel-card {
+            max-width: 620px;
+            margin: 0 auto;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+        }
+
+        .account-status-box {
+            background-color: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 16px;
+            margin-bottom: 22px;
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+
+        .account-actions-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+            margin-top: 12px;
+        }
+
+        .btn-warn-temp {
+            background-color: rgba(255, 149, 0, 0.16);
+            color: var(--ota-color);
+            border: 1px solid rgba(255, 149, 0, 0.4);
+            padding: 13px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-warn-temp:hover {
+            background-color: var(--ota-color);
+            color: #0b0c10;
+        }
+
+        .btn-danger-perm {
+            background-color: rgba(255, 59, 48, 0.16);
+            color: var(--danger);
+            border: 1px solid rgba(255, 59, 48, 0.4);
+            padding: 13px;
+            border-radius: 12px;
+            font-size: 13.5px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        .btn-danger-perm:hover {
+            background-color: var(--danger);
+            color: #ffffff;
+        }
+
+        .account-feedback {
+            margin-top: 16px;
+            padding: 12px 14px;
+            border-radius: 12px;
+            font-size: 13px;
+            display: none;
+        }
+
         /* Caja de Autenticación */
         .auth-box {
             background: var(--bg-card);
@@ -591,8 +662,11 @@
             <div class="logo">Diamant <span>Cloud Store</span></div>
             <div class="nav-right">
                 <div class="nav-tabs">
-                    <button class="tab-btn active" onclick="switchTab('tienda')">🛍️ Explorar Tienda</button>
-                    <button class="tab-btn" onclick="switchTab('developer')">🛠️ Consola de Desarrollador</button>
+                    <button class="tab-btn active" onclick="switchTab('tienda', this)">🛍️ Explorar Tienda</button>
+                    <button class="tab-btn" onclick="switchTab('developer', this)">🛠️ Consola de Desarrollador</button>
+                    {% if usuario %}
+                        <button class="tab-btn" onclick="switchTab('cuentas', this)">🔐 Cuentas en la Nube</button>
+                    {% endif %}
                 </div>
                 {% if usuario %}
                     <span class="user-badge">👨‍💻 {{ usuario }}</span>
@@ -762,23 +836,148 @@ namespace DiamantApps
             {% endif %}
         </div>
 
+        {% if usuario %}
+        <div id="view-cuentas" class="hidden">
+            <div class="header-section" style="text-align: center;">
+                <h1>Gestión de Cuentas en la Nube 🔐</h1>
+                <p class="sub">Desactiva temporalmente o elimina permanentemente una Diamant Account desde la nube.</p>
+            </div>
+
+            <div class="account-panel-card">
+                <div class="form-group">
+                    <label>Cuenta a Gestionar (usuario o @diamantaccount.com)</label>
+                    <input type="text" id="cuentaObjetivo" value="{{ usuario }}" placeholder="ej: {{ usuario }}">
+                </div>
+
+                <div id="infoCuentaBox" class="account-status-box">
+                    Cargando información de la cuenta en Diamant Cloud...
+                </div>
+
+                <div class="form-group">
+                    <label>Contraseña de Seguridad de la Cuenta</label>
+                    <input type="password" id="passwordCuentaObjetivo" placeholder="Ingresa la contraseña para confirmar">
+                </div>
+
+                <div class="account-actions-row">
+                    <button type="button" class="btn-warn-temp" onclick="cambiarEstadoCuenta('temporal')">⏳ Desactivar Temporalmente</button>
+                    <button type="button" class="btn-danger-perm" onclick="cambiarEstadoCuenta('permanente')">🗑️ Eliminar Permanentemente</button>
+                </div>
+
+                <div id="feedbackCuenta" class="account-feedback"></div>
+            </div>
+        </div>
+        {% endif %}
+
     </div>
 
     <script>
-        function switchTab(viewName) {
+        const usuarioActual = {{ (usuario or '') | tojson }};
+
+        function switchTab(viewName, btnElement) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            
-            if(window.event && window.event.target) {
-                window.event.target.classList.add('active');
+            if (btnElement) {
+                btnElement.classList.add('active');
+            }
+
+            document.getElementById('view-tienda').classList.add('hidden');
+            document.getElementById('view-developer').classList.add('hidden');
+            const viewCuentas = document.getElementById('view-cuentas');
+            if (viewCuentas) {
+                viewCuentas.classList.add('hidden');
             }
 
             if (viewName === 'tienda') {
                 document.getElementById('view-tienda').classList.remove('hidden');
-                document.getElementById('view-developer').classList.add('hidden');
-            } else {
-                document.getElementById('view-tienda').classList.add('hidden');
+            } else if (viewName === 'developer') {
                 document.getElementById('view-developer').classList.remove('hidden');
+            } else if (viewName === 'cuentas' && viewCuentas) {
+                viewCuentas.classList.remove('hidden');
+                cargarPerfilCuenta();
             }
+        }
+
+        async function cargarPerfilCuenta() {
+            const inputCuenta = document.getElementById('cuentaObjetivo');
+            const box = document.getElementById('infoCuentaBox');
+            if (!inputCuenta || !box) return;
+
+            const cuenta = inputCuenta.value.trim() || usuarioActual;
+            box.innerText = 'Consultando estado en Diamant Cloud...';
+
+            try {
+                const resp = await fetch('/api/diamant_account/perfil', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cuenta })
+                });
+                const data = await resp.json();
+
+                if (!resp.ok || !data.ok) {
+                    box.innerHTML = `⚠️ <strong>${data.message || 'No se pudo consultar la cuenta.'}</strong>`;
+                    return;
+                }
+
+                const estadoBadge = data.estado_cuenta === 'eliminada_temporal'
+                    ? '⏳ Eliminada temporalmente'
+                    : '✅ Activa';
+
+                box.innerHTML = `
+                    <div><strong>Cuenta:</strong> ${data.cuenta}</div>
+                    <div><strong>Mote:</strong> ${data.mote}</div>
+                    <div><strong>Estado actual:</strong> ${estadoBadge}</div>
+                `;
+            } catch (err) {
+                box.innerHTML = `❌ Error de red al consultar perfil: ${err.message}`;
+            }
+        }
+
+        async function cambiarEstadoCuenta(tipo) {
+            const cuenta = (document.getElementById('cuentaObjetivo')?.value || '').trim();
+            const password = document.getElementById('passwordCuentaObjetivo')?.value || '';
+            const feedback = document.getElementById('feedbackCuenta');
+
+            if (!cuenta || !password) {
+                mostrarFeedback('Debes ingresar la cuenta y su contraseña.', false);
+                return;
+            }
+
+            const msgConfirm = tipo === 'temporal'
+                ? `¿Seguro que quieres desactivar temporalmente la cuenta "${cuenta}"?`
+                : `¿Seguro que quieres eliminar PERMANENTEMENTE la cuenta "${cuenta}" y su avatar?`;
+
+            if (!confirm(msgConfirm)) {
+                return;
+            }
+
+            try {
+                const resp = await fetch('/api/diamant_account/estado_cuenta', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cuenta, password, tipo })
+                });
+                const data = await resp.json();
+
+                if (!resp.ok || !data.ok) {
+                    mostrarFeedback(data.message || 'No se pudo completar la acción.', false);
+                    return;
+                }
+
+                document.getElementById('passwordCuentaObjetivo').value = '';
+                mostrarFeedback(data.message, true);
+                cargarPerfilCuenta();
+            } catch (err) {
+                mostrarFeedback(`Error de conexión: ${err.message}`, false);
+            }
+        }
+
+        function mostrarFeedback(texto, ok) {
+            const feedback = document.getElementById('feedbackCuenta');
+            if (!feedback) return;
+            feedback.style.display = 'block';
+            feedback.style.backgroundColor = ok ? 'rgba(0, 202, 113, 0.14)' : 'rgba(255, 59, 48, 0.14)';
+            feedback.style.border = ok ? '1px solid rgba(0, 202, 113, 0.4)' : '1px solid rgba(255, 59, 48, 0.4)';
+            feedback.style.color = ok ? '#7ef9c0' : '#ff9b95';
+            feedback.innerText = texto;
         }
 
         function showErrorModal(message) {
@@ -794,6 +993,11 @@ namespace DiamantApps
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.has('error_review')) {
                 showErrorModal(urlParams.get('error_review'));
+            }
+
+            const inputCuenta = document.getElementById('cuentaObjetivo');
+            if (inputCuenta) {
+                inputCuenta.addEventListener('change', cargarPerfilCuenta);
             }
         });
     </script>
