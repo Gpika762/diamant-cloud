@@ -1,5 +1,6 @@
 import os
 import json
+import base64
 import requests
 import io
 import random
@@ -14,7 +15,7 @@ from flask import Flask, jsonify, render_template, request, redirect, url_for, s
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = "diamant_secret_key_os_cloud_123"
+app.secret_key = os.environ.get("FLASK_SECRET_KEY", "diamant_secret_key_os_cloud_123")
 
 # 🐘 CONFIGURACIÓN DE POSTGRESQL EXTERNA (Supabase)
 DATABASE_URL = os.environ.get("DATABASE_URL")
@@ -22,7 +23,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 OPENROUTER_API_KEY = os.environ.get("DIAMANTKEY", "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")
 
 # 🔒 CONTRASEÑA ADMINISTRADOR PARA MANDAR LA UPDATE DESDE LA WEB
-ADMIN_PASSWORD_UPDATE = "diamant_admin_os_2026"
+ADMIN_PASSWORD_UPDATE = os.environ.get("ADMIN_PASSWORD_UPDATE", "diamant_admin_os_2026")
 
 # 📧 CONFIGURACIÓN SMTP (Gmail App Password)
 SMTP_SERVER = "smtp.gmail.com"
@@ -32,9 +33,9 @@ SMTP_PASS = os.environ.get("SMTP_PASS", "")
 
 # 🌟 CONFIGURACIÓN DE CLOUDINARY
 cloudinary.config(
-    cloud_name="dwoaq0vf6",
-    api_key="784588949973579",
-    api_secret="VFZ6V7ZOQlw7vCe_iI80qnD_1Iw",
+    cloud_name=os.environ.get("CLOUDINARY_CLOUD_NAME", "dwoaq0vf6"),
+    api_key=os.environ.get("CLOUDINARY_API_KEY", "784588949973579"),
+    api_secret=os.environ.get("CLOUDINARY_API_SECRET", "VFZ6V7ZOQlw7vCe_iI80qnD_1Iw"),
     secure=True
 )
 
@@ -83,9 +84,13 @@ def inicializar_base_datos():
             CREATE TABLE IF NOT EXISTS usuarios (
                 username TEXT PRIMARY KEY,
                 password TEXT NOT NULL,
-                correo_recuperacion TEXT
+                correo_recuperacion TEXT,
+                mote TEXT,
+                avatar_url TEXT
             )
         ''')
+        cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS mote TEXT')
+        cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS avatar_url TEXT')
 
         # Tabla control de actualizaciones OTA
         cursor.execute('''
@@ -115,6 +120,13 @@ if DATABASE_URL:
     inicializar_base_datos()
 
 
+def normalizar_username(cuenta_o_user):
+    limpio = (cuenta_o_user or "").strip().lower()
+    if "@diamantaccount.com" in limpio:
+        limpio = limpio.replace("@diamantaccount.com", "")
+    return limpio.strip()
+
+
 def enviar_correo_smtp(destinatario, codigo_token):
     """Envía el token de verificación de 6 dígitos mediante Gmail SMTP"""
     if not SMTP_PASS:
@@ -122,7 +134,9 @@ def enviar_correo_smtp(destinatario, codigo_token):
         return False
     try:
         msg = EmailMessage()
-        msg.set_content(f"Hola,\n\nTu código de verificación de seguridad para Diamant Account (@diamantaccount.com) es:\n\n{codigo_token}\n\nEste código expira en 120 segundos.\n\nAtentamente,\nDiamant OS Kernel Security")
+        msg.set_content(
+            f"Hola,\n\nTu código de verificación de seguridad para Diamant Account (@diamantaccount.com) es:\n\n{codigo_token}\n\nEste código expira en 120 segundos.\n\nAtentamente,\nDiamant OS Kernel Security"
+        )
         msg['Subject'] = "🔒 Código de Verificación - Diamant Account"
         msg['From'] = SMTP_USER
         msg['To'] = destinatario
@@ -172,7 +186,7 @@ def diamant_assistant_v1():
 
     try:
         respuesta = requests.post(
-            "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)",
+            "https://openrouter.ai/api/v1/chat/completions",
             headers={
                 "Authorization": f"Bearer {OPENROUTER_API_KEY}",
                 "Content-Type": "application/json"
@@ -265,7 +279,7 @@ def descargar_update_ota():
 
         if len(partes_urls) == 1:
             url_zip = partes_urls[0]
-            if "diamant-cloud.onrender.com/update.zip" in url_zip:
+            if "[diamant-cloud.onrender.com/update.zip](https://diamant-cloud.onrender.com/update.zip)" in url_zip:
                 return jsonify({"error": "El archivo de actualización no está configurado."}), 404
             resp = requests.get(url_zip, timeout=45)
             if resp.status_code == 200 and resp.content:
@@ -322,15 +336,15 @@ def app_actualizacion():
 
         if resultado:
             version_db = resultado[0]
-            url_db = resultado[1] if resultado[1] else "https://diamant-cloud.onrender.com/"
+            url_db = resultado[1] if resultado[1] else "[https://diamant-cloud.onrender.com/](https://diamant-cloud.onrender.com/)"
             return Response(f"{version_db}|{url_db}", mimetype='text/plain')
     except Exception as db_err:
         print(f"Error consultando la app en PostgreSQL: {db_err}")
 
     ecosistema_apps = {
-        "bloc_notas": {"version": "1.2.0", "url": "https://diamant-cloud.onrender.com/downloads/bloc_notas.zip"},
-        "calculadora": {"version": "1.0.5", "url": "https://diamant-cloud.onrender.com/downloads/calculadora.zip"},
-        "diamant_store": {"version": "2.0.1", "url": "https://diamant-cloud.onrender.com/downloads/store.zip"}
+        "bloc_notas": {"version": "1.2.0", "url": "[https://diamant-cloud.onrender.com/downloads/bloc_notas.zip](https://diamant-cloud.onrender.com/downloads/bloc_notas.zip)"},
+        "calculadora": {"version": "1.0.5", "url": "[https://diamant-cloud.onrender.com/downloads/calculadora.zip](https://diamant-cloud.onrender.com/downloads/calculadora.zip)"},
+        "diamant_store": {"version": "2.0.1", "url": "[https://diamant-cloud.onrender.com/downloads/store.zip](https://diamant-cloud.onrender.com/downloads/store.zip)"}
     }
     app_info = ecosistema_apps.get(nombre_limpio) or ecosistema_apps.get(nombre_con_guiones)
     if app_info:
@@ -340,14 +354,13 @@ def app_actualizacion():
 
 
 # =====================================================================
-# 🔐 GESTIÓN CENTRALIZADA DIAMANT ACCOUNT & 2FA EN LA NUBE
+# 🔐 GESTIÓN CENTRALIZADA DIAMANT ACCOUNT, PERFIL, MOTE, AVATAR Y 2FA
 # =====================================================================
 
 @app.route('/api/diamant_account/check', methods=['POST'])
 def check_diamant_account():
     datos = request.json or {}
-    cuenta = datos.get('cuenta', '').strip().lower()
-    username_limpio = cuenta.replace('@diamantaccount.com', '') if cuenta.endswith('@diamantaccount.com') else cuenta
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
 
     if not username_limpio:
         return jsonify({"status": "invalid", "message": "Nombre de cuenta vacío"}), 400
@@ -355,7 +368,7 @@ def check_diamant_account():
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT username FROM usuarios WHERE username = %s', (username_limpio,))
+        cursor.execute('SELECT username, mote, avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
         resultado = cursor.fetchone()
         cursor.close()
         conexion.close()
@@ -364,6 +377,8 @@ def check_diamant_account():
             return jsonify({
                 "status": "exists",
                 "cuenta_completa": f"{username_limpio}@diamantaccount.com",
+                "mote": resultado[1] or username_limpio,
+                "avatar_url": resultado[2] or "",
                 "message": "La cuenta existe. Proceder al login."
             }), 200
         return jsonify({
@@ -378,20 +393,25 @@ def check_diamant_account():
 @app.route('/api/diamant_account/auth', methods=['POST'])
 def auth_diamant_account():
     datos = request.json or {}
-    cuenta = datos.get('cuenta', '').strip().lower()
     password = datos.get('password', '')
-    username_limpio = cuenta.replace('@diamantaccount.com', '') if '@diamantaccount.com' in cuenta else cuenta
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
 
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT password, correo_recuperacion FROM usuarios WHERE username = %s', (username_limpio,))
+        cursor.execute(
+            'SELECT password, correo_recuperacion, mote, avatar_url FROM usuarios WHERE username = %s',
+            (username_limpio,)
+        )
         resultado = cursor.fetchone()
         cursor.close()
         conexion.close()
 
         if resultado and check_password_hash(resultado[0], password):
-            correo_respaldo = resultado[1]
+            correo_respaldo = resultado[1] or ""
+            mote_actual = resultado[2] if resultado[2] else username_limpio
+            avatar_actual = resultado[3] or ""
+
             if correo_respaldo:
                 codigo_6_digitos = str(random.randint(100000, 999999))
                 codigos_2fa_temporales[username_limpio] = codigo_6_digitos
@@ -402,6 +422,8 @@ def auth_diamant_account():
                 "requires_2fa": bool(correo_respaldo),
                 "username": username_limpio,
                 "cuenta": f"{username_limpio}@diamantaccount.com",
+                "mote": mote_actual,
+                "avatar_url": avatar_actual,
                 "correo_respaldo": correo_respaldo or "No asignado"
             }), 200
 
@@ -413,9 +435,8 @@ def auth_diamant_account():
 @app.route('/api/diamant_account/verify_2fa', methods=['POST'])
 def verify_2fa_diamant_account():
     datos = request.json or {}
-    cuenta = datos.get('cuenta', '').strip().lower()
     codigo_ingresado = datos.get('codigo', '').strip()
-    username_limpio = cuenta.replace('@diamantaccount.com', '') if '@diamantaccount.com' in cuenta else cuenta
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
 
     codigo_real = codigos_2fa_temporales.get(username_limpio)
     if codigo_real and codigo_real == codigo_ingresado:
@@ -428,32 +449,185 @@ def verify_2fa_diamant_account():
 @app.route('/api/diamant_account/register', methods=['POST'])
 def registrar_diamant_account():
     datos = request.json or {}
-    cuenta = datos.get('cuenta', '').strip().lower()
     password = datos.get('password', '')
     correo_respaldo = datos.get('correo_respaldo', '').strip()
-    username_limpio = cuenta.replace('@diamantaccount.com', '') if '@diamantaccount.com' in cuenta else cuenta
+    mote_inicial = datos.get('mote', '').strip()
+    avatar_base64 = (datos.get('avatar_base64') or '').strip()
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
 
     if not username_limpio or not password:
         return jsonify({"status": "error", "message": "Campos obligatorios incompletos"}), 400
 
+    mote_final = mote_inicial if mote_inicial else username_limpio
+    avatar_url_final = ""
+
     try:
+        if avatar_base64:
+            b64_limpio = avatar_base64.split(",", 1)[1] if "," in avatar_base64 else avatar_base64
+            bytes_img = base64.b64decode(b64_limpio)
+            subida = cloudinary.uploader.upload(
+                io.BytesIO(bytes_img),
+                folder="diamant_avatars",
+                public_id=f"avatar_{username_limpio}",
+                overwrite=True,
+                resource_type="image"
+            )
+            avatar_url_final = subida.get("secure_url", "")
+
         conexion = conectar_db()
         cursor = conexion.cursor()
         password_encriptada = generate_password_hash(password)
-        cursor.execute('INSERT INTO usuarios (username, password, correo_recuperacion) VALUES (%s, %s, %s)',
-                       (username_limpio, password_encriptada, correo_respaldo))
+        cursor.execute(
+            '''
+            INSERT INTO usuarios (username, password, correo_recuperacion, mote, avatar_url)
+            VALUES (%s, %s, %s, %s, %s)
+            ''',
+            (username_limpio, password_encriptada, correo_respaldo, mote_final, avatar_url_final)
+        )
         conexion.commit()
         cursor.close()
         conexion.close()
         return jsonify({
             "status": "created",
+            "username": username_limpio,
             "cuenta": f"{username_limpio}@diamantaccount.com",
+            "mote": mote_final,
+            "avatar_url": avatar_url_final,
             "message": "¡Cuenta del Kernel creada con éxito en la nube!"
         }), 201
     except psycopg2.IntegrityError:
         return jsonify({"status": "error", "message": "El identificador de cuenta ya se encuentra ocupado."}), 409
     except Exception as e:
         return jsonify({"status": "error", "message": f"Fallo de conexión: {str(e)}"}), 500
+
+
+@app.route('/api/diamant_account/perfil', methods=['POST'])
+def obtener_perfil_diamant_account():
+    datos = request.json or {}
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
+
+    if not username_limpio:
+        return jsonify({"ok": False, "message": "Cuenta vacía"}), 400
+
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute(
+            'SELECT username, correo_recuperacion, mote, avatar_url FROM usuarios WHERE username = %s',
+            (username_limpio,)
+        )
+        fila = cursor.fetchone()
+        cursor.close()
+        conexion.close()
+
+        if not fila:
+            return jsonify({"ok": False, "message": "Cuenta no encontrada"}), 404
+
+        return jsonify({
+            "ok": True,
+            "username": fila[0],
+            "cuenta": f"{fila[0]}@diamantaccount.com",
+            "correo_respaldo": fila[1] or "",
+            "mote": fila[2] if fila[2] else fila[0],
+            "avatar_url": fila[3] or ""
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Error al leer perfil: {str(e)}"}), 500
+
+
+@app.route('/api/diamant_account/actualizar_perfil', methods=['POST'])
+def actualizar_perfil_diamant_account():
+    datos = request.json or {}
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
+    nuevo_mote = (datos.get('mote') or '').strip()
+    avatar_base64 = (datos.get('avatar_base64') or '').strip()
+    quitar_avatar = bool(datos.get('quitar_avatar', False))
+
+    if not username_limpio:
+        return jsonify({"ok": False, "message": "Cuenta inválida"}), 400
+
+    mote_final = nuevo_mote if nuevo_mote else username_limpio
+
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute('SELECT avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
+        actual = cursor.fetchone()
+        if not actual:
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "La cuenta no existe"}), 404
+
+        avatar_final = actual[0] or ""
+
+        if quitar_avatar:
+            avatar_final = ""
+        elif avatar_base64:
+            b64_limpio = avatar_base64.split(",", 1)[1] if "," in avatar_base64 else avatar_base64
+            bytes_img = base64.b64decode(b64_limpio)
+            subida = cloudinary.uploader.upload(
+                io.BytesIO(bytes_img),
+                folder="diamant_avatars",
+                public_id=f"avatar_{username_limpio}",
+                overwrite=True,
+                resource_type="image"
+            )
+            avatar_final = subida.get("secure_url", avatar_final)
+
+        cursor.execute(
+            'UPDATE usuarios SET mote = %s, avatar_url = %s WHERE username = %s',
+            (mote_final, avatar_final, username_limpio)
+        )
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+
+        return jsonify({
+            "ok": True,
+            "message": "Perfil actualizado en Diamant Cloud",
+            "username": username_limpio,
+            "cuenta": f"{username_limpio}@diamantaccount.com",
+            "mote": mote_final,
+            "avatar_url": avatar_final
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Error actualizando perfil: {str(e)}"}), 500
+
+
+@app.route('/api/diamant_account/eliminar_cuenta', methods=['POST'])
+def eliminar_diamant_account():
+    datos = request.json or {}
+    username_limpio = normalizar_username(datos.get('cuenta', ''))
+    password = datos.get('password', '')
+
+    if not username_limpio or not password:
+        return jsonify({"ok": False, "message": "Debes ingresar cuenta y contraseña para eliminar."}), 400
+
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute('SELECT password, avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
+        fila = cursor.fetchone()
+
+        if not fila or not check_password_hash(fila[0], password):
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "Contraseña incorrecta. No se eliminó la cuenta."}), 401
+
+        try:
+            cloudinary.uploader.destroy(f"diamant_avatars/avatar_{username_limpio}", resource_type="image")
+        except Exception:
+            pass
+
+        cursor.execute('DELETE FROM usuarios WHERE username = %s', (username_limpio,))
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+
+        codigos_2fa_temporales.pop(username_limpio, None)
+        return jsonify({"ok": True, "message": "Cuenta eliminada de Diamant Cloud."}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "message": f"Error al eliminar cuenta: {str(e)}"}), 500
 
 
 # =====================================================================
@@ -465,7 +639,7 @@ def panel_cuentas():
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT username, correo_recuperacion FROM usuarios ORDER BY username ASC')
+        cursor.execute('SELECT username, correo_recuperacion, mote, avatar_url FROM usuarios ORDER BY username ASC')
         lista_usuarios = cursor.fetchall()
         cursor.close()
         conexion.close()
@@ -475,7 +649,16 @@ def panel_cuentas():
     filas_tabla = ""
     for user in lista_usuarios:
         correo_rec = user[1] if user[1] else '<span style="color: #ecc94b;">⚠️ Sin correo asignado</span>'
-        filas_tabla += f"<tr><td>👤 {user[0]}@diamantaccount.com</td><td>📧 {correo_rec}</td></tr>"
+        mote_txt = user[2] if user[2] else user[0]
+        avatar_html = (
+            f'<img src="{user[3]}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">'
+            if user[3] else '👤 '
+        )
+        filas_tabla += (
+            f"<tr><td>{avatar_html}<strong>{mote_txt}</strong> "
+            f"<small style='color:#9ca3af;'>({user[0]}@diamantaccount.com)</small></td>"
+            f"<td>📧 {correo_rec}</td></tr>"
+        )
 
     return f'''
     <!DOCTYPE html>
@@ -484,7 +667,7 @@ def panel_cuentas():
         <title>Diamant OS - Panel de Usuarios</title>
         <style>
             body {{ font-family: 'Segoe UI', sans-serif; background: #121824; color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
-            .container {{ background: #1a2333; padding: 35px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 550px; border: 1px solid #2d3d5a; }}
+            .container {{ background: #1a2333; padding: 35px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 580px; border: 1px solid #2d3d5a; }}
             h2 {{ color: #3b82f6; margin-top: 0; text-align: center; font-size: 24px; }}
             table {{ width: 100%; border-collapse: collapse; margin-top: 20px; }}
             th, td {{ padding: 14px; border-bottom: 1px solid #2d3d5a; text-align: left; }}
@@ -496,7 +679,7 @@ def panel_cuentas():
         <div class="container">
             <h2>👥 Diamant Accounts Activos <span style="background:#2563eb; padding:3px 8px; border-radius:20px; font-size:12px;">{len(lista_usuarios)}</span></h2>
             <table>
-                <thead><tr><th>Identidad Kernel</th><th>Correo de Respaldo</th></tr></thead>
+                <thead><tr><th>Mote / Identidad Kernel</th><th>Correo de Respaldo</th></tr></thead>
                 <tbody>{filas_tabla if filas_tabla else '<tr><td colspan="2" style="text-align:center;">No hay cuentas aún.</td></tr>'}</tbody>
             </table>
             <a href="/" class="btn-volver">Volver a Diamant Store</a>
@@ -545,7 +728,7 @@ def panel_update():
         </div>
 
         <script>
-            const TAMANO_PARTE = 8 * 1024 * 1024; // 8 MB por trozo para no topar los 10 MB
+            const TAMANO_PARTE = 8 * 1024 * 1024;
 
             document.getElementById("formUpdate").addEventListener("submit", async (e) => {
                 e.preventDefault();
@@ -778,7 +961,10 @@ def login():
         if accion == "registro":
             try:
                 password_encriptada = generate_password_hash(password)
-                cursor.execute('INSERT INTO usuarios (username, password) VALUES (%s, %s)', (username, password_encriptada))
+                cursor.execute(
+                    'INSERT INTO usuarios (username, password, mote) VALUES (%s, %s, %s)',
+                    (username, password_encriptada, username)
+                )
                 conexion.commit()
                 session['usuario'] = username
             except psycopg2.IntegrityError:
@@ -840,7 +1026,7 @@ def subir_app():
 
     pasa_la_ia = False
     try:
-        url_api = "https://openrouter.ai/api/v1/chat/completions"
+        url_api = "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)"
         encabezados = {
             "Authorization": f"Bearer {OPENROUTER_API_KEY}",
             "Content-Type": "application/json"
@@ -874,7 +1060,7 @@ def subir_app():
                 pasa_la_ia = True
         else:
             pasa_la_ia = True
-    except Exception as e:
+    except Exception:
         pasa_la_ia = True
 
     if pasa_la_ia and nombre and version and codigo:
