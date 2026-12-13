@@ -381,7 +381,132 @@ def api_enviar_promo():
     resultado = ejecutar_campana_promocional(forzar=forzar)
     status_code = 200 if resultado.get("ok") else 500
     return jsonify(resultado), status_code
+    
+@app.route('/panel_promos', methods=['GET'])
+def panel_promos():
+    cuentas_lista = []
+    error_db = ""
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute('''
+            SELECT username, correo_recuperacion, mote, COALESCE(estado_cuenta, 'activa') AS estado_cuenta
+            FROM usuarios
+            ORDER BY username ASC
+        ''')
+        cuentas_lista = [dict(fila) for fila in cursor.fetchall()]
+        cursor.close()
+        conexion.close()
+    except Exception as e:
+        error_db = str(e)
 
+    filas_html = ""
+    for cta in cuentas_lista:
+        correo = (cta.get("correo_recuperacion") or "").strip()
+        estado = cta.get("estado_cuenta") or "activa"
+        elegible = (estado == "activa" and bool(correo))
+        estado_texto = (
+            "<span style='color:#00ca71;font-weight:700;'>Lista para recibir</span>"
+            if elegible
+            else "<span style='color:#ff9500;font-weight:700;'>No recibe (revisar correo o estado)</span>"
+        )
+        filas_html += (
+            f"<tr>"
+            f"<td><strong>{cta.get('mote') or cta.get('username')}</strong> <small style='color:#7c8491;'>({cta.get('username')})</small></td>"
+            f"<td>{correo if correo else '<span style=\"color:#7c8491;\">Sin correo</span>'}</td>"
+            f"<td>{estado_texto}</td>"
+            f"</tr>"
+        )
+
+    if not filas_html:
+        filas_html = "<tr><td colspan='3' style='text-align:center;color:#7c8491;'>No hay cuentas registradas todavía.</td></tr>"
+
+    aviso_error = f"<div style='background:rgba(255,59,48,0.15);border:1px solid #ff3b30;padding:12px;border-radius:10px;margin-bottom:16px;color:#ff9b95;'>Error DB: {error_db}</div>" if error_db else ""
+
+    return f'''
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Panel de Campañas - Diamant Cloud</title>
+        <style>
+            body {{ font-family: 'Segoe UI', system-ui, sans-serif; background: #0b0c10; color: #fff; margin: 0; padding: 30px 18px; display: flex; justify-content: center; }}
+            .card {{ background: #16171d; border: 1px solid #23252f; border-radius: 22px; padding: 28px; width: 100%; max-width: 780px; box-shadow: 0 12px 30px rgba(0,0,0,0.35); }}
+            h1 {{ margin: 0 0 6px 0; font-size: 24px; color: #38bdf8; }}
+            p.sub {{ margin: 0 0 22px 0; color: #94a3b8; font-size: 14px; }}
+            .row {{ display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }}
+            input {{ flex: 1; min-width: 220px; padding: 12px 14px; border-radius: 12px; border: 1px solid #23252f; background: #242731; color: #fff; font-size: 14px; }}
+            button {{ padding: 12px 20px; border-radius: 12px; border: none; background: #0a6ef2; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }}
+            button:hover {{ background: #0056c6; }}
+            .resultado {{ display: none; padding: 14px; border-radius: 12px; margin-bottom: 20px; font-size: 14px; white-space: pre-line; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 10px; }}
+            th, td {{ padding: 12px; border-bottom: 1px solid #23252f; text-align: left; font-size: 13.5px; }}
+            th {{ color: #94a3b8; background: #1e2029; }}
+            .volver {{ display: inline-block; margin-top: 22px; color: #60a5fa; text-decoration: none; font-weight: 600; font-size: 14px; }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <h1>📣 Panel de Correos Promocionales</h1>
+            <p class="sub">Envía campañas de prueba a las cuentas activas que tengan correo de respaldo.</p>
+            {aviso_error}
+            <div class="row">
+                <input type="password" id="adminKey" placeholder="Clave admin (ej: diamant_admin_os_2026)">
+                <button type="button" onclick="enviarCampana()">🚀 Enviar correos ahora</button>
+            </div>
+            <div id="resultadoBox" class="resultado"></div>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Cuenta</th>
+                        <th>Correo de respaldo</th>
+                        <th>Estado para envío</th>
+                    </tr>
+                </thead>
+                <tbody>{filas_html}</tbody>
+            </table>
+            <a href="/" class="volver">← Volver a Diamant Store</a>
+        </div>
+        <script>
+            async function enviarCampana() {{
+                const adminKey = document.getElementById('adminKey').value.trim();
+                const box = document.getElementById('resultadoBox');
+                box.style.display = 'block';
+                box.style.background = 'rgba(10, 110, 242, 0.14)';
+                box.style.border = '1px solid rgba(10, 110, 242, 0.4)';
+                box.style.color = '#93c5fd';
+                box.textContent = 'Enviando campaña...';
+
+                try {{
+                    const resp = await fetch('/api/store/enviar_promo', {{
+                        method: 'POST',
+                        headers: {{ 'Content-Type': 'application/json' }},
+                        body: JSON.stringify({{ admin_key: adminKey, forzar: true }})
+                    }});
+                    const data = await resp.json();
+                    if (resp.ok && data.ok) {{
+                        box.style.background = 'rgba(0, 202, 113, 0.14)';
+                        box.style.border = '1px solid rgba(0, 202, 113, 0.4)';
+                        box.style.color = '#7ef9c0';
+                        box.textContent = `Listo -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}`;
+                    }} else {{
+                        box.style.background = 'rgba(255, 59, 48, 0.14)';
+                        box.style.border = '1px solid rgba(255, 59, 48, 0.4)';
+                        box.style.color = '#ff9b95';
+                        box.textContent = `Error -> ${{data.error || 'No se pudo enviar'}}`;
+                    }}
+                }} catch (err) {{
+                    box.style.background = 'rgba(255, 59, 48, 0.14)';
+                    box.style.border = '1px solid rgba(255, 59, 48, 0.4)';
+                    box.style.color = '#ff9b95';
+                    box.textContent = `Error de red -> ${{err.message}}`;
+                }}
+            }}
+        </script>
+    </body>
+    </html>
+    '''
 
 # =====================================================================
 # 🤖 BICONECTOR CLOUD: DIAMANT ASSISTANT v1.0.0
