@@ -6,6 +6,9 @@ import io
 import random
 import smtplib
 import ssl
+import threading
+import time
+from datetime import datetime
 from email.message import EmailMessage
 import cloudinary
 import cloudinary.uploader
@@ -41,6 +44,7 @@ cloudinary.config(
 
 # Diccionario en memoria para códigos 2FA temporales
 codigos_2fa_temporales = {}
+_hilo_promos_iniciado = False
 
 
 def conectar_db(usar_dict=False):
@@ -110,16 +114,23 @@ def inicializar_base_datos():
                 VALUES (1, '1.0.0 bf3', '')
             ''')
 
+        # Tabla historial para evitar reenviar promos repetidas en el mismo ciclo
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS historial_promos (
+                id SERIAL PRIMARY KEY,
+                clave_ciclo TEXT UNIQUE NOT NULL,
+                temporada TEXT NOT NULL,
+                enviados INTEGER DEFAULT 0,
+                fecha_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
         conexion.commit()
         cursor.close()
         conexion.close()
         print("🐘 Base de datos PostgreSQL (Supabase) inicializada con éxito.")
     except Exception as e:
         print(f"❌ Error grave al inicializar la base de datos: {e}")
-
-
-if DATABASE_URL:
-    inicializar_base_datos()
 
 
 def normalizar_username(cuenta_o_user):
@@ -152,6 +163,224 @@ def enviar_correo_smtp(destinatario, codigo_token):
     except Exception as e:
         print(f"❌ Error enviando correo SMTP: {e}")
         return False
+
+
+# =====================================================================
+# 📣 CARRUSEL PROMOCIONAL AUTOMÁTICO Y CAMPAÑAS SMTP
+# =====================================================================
+
+def obtener_temporada_actual(fecha=None):
+    hoy = fecha or datetime.now()
+    if hoy.month == 12 and hoy.day <= 25:
+        return "Navidad"
+    if hoy.month == 12 and hoy.day >= 26:
+        return "FinDeAno"
+    return "Normal"
+
+
+def generar_carrusel_automatico(apps_lista):
+    temporada = obtener_temporada_actual()
+    slides = []
+
+    if temporada == "Navidad":
+        slides.append({
+            "etiqueta": "ESPECIAL NAVIDAD",
+            "titulo": "Edición Festiva Diamant Store",
+            "subtitulo": "Descubre novedades, utilidades y apps de temporada listas para instalar.",
+            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
+            "color": "#1c8a4e"
+        })
+    elif temporada == "FinDeAno":
+        slides.append({
+            "etiqueta": "CIERRE DE AÑO",
+            "titulo": "Listo para el Nuevo Ciclo",
+            "subtitulo": "Explora las apps más recientes y prepara tu entorno para el próximo año.",
+            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
+            "color": "#2563eb"
+        })
+    else:
+        slides.append({
+            "etiqueta": "DESTACADO",
+            "titulo": "Novedades en Diamant Cloud",
+            "subtitulo": "Nuevas herramientas y módulos compilables directamente en Diamant UI.",
+            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
+            "color": "#0a6ef2"
+        })
+
+    for app_item in (apps_lista or [])[:4]:
+        nombre_app = app_item.get("nombre", "Aplicación")
+        cat_app = (app_item.get("categoria") or "APP").upper()
+        desc_app = (app_item.get("descripcion") or "").strip()
+        if not desc_app:
+            desc_app = f"Versión {app_item.get('version', '1.0')} por {app_item.get('autor', 'Comunidad Diamant')}."
+
+        slides.append({
+            "etiqueta": cat_app,
+            "titulo": nombre_app,
+            "subtitulo": desc_app[:110],
+            "app": nombre_app,
+            "color": "#182236"
+        })
+
+    return slides
+
+
+def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_promo, temporada):
+    if not SMTP_PASS or not destinatario:
+        return False
+    try:
+        msg = EmailMessage()
+        msg["Subject"] = asunto
+        msg["From"] = f"Diamant Store <{SMTP_USER}>"
+        msg["To"] = destinatario
+
+        cuerpo_texto = (
+            f"Hola,\n\n"
+            f"{titulo_promo}\n"
+            f"Temporada: {temporada}\n\n"
+            f"{mensaje_promo}\n\n"
+            f"Visita Diamant Store: https://diamant-cloud.onrender.com/\n"
+        )
+        msg.set_content(cuerpo_texto)
+
+        context = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+            server.starttls(context=context)
+            server.login(SMTP_USER, SMTP_PASS)
+            server.send_message(msg)
+        return True
+    except Exception as e:
+        print(f"❌ Error enviando correo promocional a {destinatario}: {e}")
+        return False
+
+
+def ejecutar_campana_promocional(forzar=False):
+    if not DATABASE_URL:
+        return {"ok": False, "error": "DATABASE_URL no configurada"}
+
+    temporada = obtener_temporada_actual()
+    clave_ciclo = f"{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
+
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS historial_promos (
+                id SERIAL PRIMARY KEY,
+                clave_ciclo TEXT UNIQUE NOT NULL,
+                temporada TEXT NOT NULL,
+                enviados INTEGER DEFAULT 0,
+                fecha_envio TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            )
+        ''')
+
+        if not forzar:
+            cursor.execute("SELECT id FROM historial_promos WHERE clave_ciclo = %s", (clave_ciclo,))
+            if cursor.fetchone():
+                cursor.close()
+                conexion.close()
+                return {"ok": True, "enviados": 0, "motivo": "Ya enviada hoy para esta temporada"}
+
+        cursor.execute("SELECT nombre, version, categoria FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
+        apps_recientes = [dict(r) for r in cursor.fetchall()]
+
+        cursor.execute('''
+            SELECT username, correo_recuperacion, mote
+            FROM usuarios
+            WHERE COALESCE(estado_cuenta, 'activa') = 'activa'
+              AND correo_recuperacion IS NOT NULL
+              AND TRIM(correo_recuperacion) <> ''
+        ''')
+        cuentas = [dict(r) for r in cursor.fetchall()]
+
+        if apps_recientes:
+            resumen_apps = ", ".join([f"{a['nombre']} (v{a['version']})" for a in apps_recientes])
+        else:
+            resumen_apps = "nuevos módulos y herramientas listas en la tienda"
+
+        if temporada == "Navidad":
+            asunto = "🎄 Novedades de Navidad en Diamant Store"
+            titulo_promo = "¡Feliz temporada en Diamant Store!"
+            mensaje_promo = f"Revisa las novedades disponibles ahora: {resumen_apps}."
+        elif temporada == "FinDeAno":
+            asunto = "🎆 Cierre de Año y novedades en Diamant Store"
+            titulo_promo = "¡Cerramos el ciclo con novedades en Diamant Store!"
+            mensaje_promo = f"Explora lo último disponible: {resumen_apps}."
+        else:
+            asunto = "💎 Novedades y recomendaciones en Diamant Store"
+            titulo_promo = "Actualizaciones y apps destacadas en Diamant Store"
+            mensaje_promo = f"Échales un vistazo a: {resumen_apps}."
+
+        enviados = 0
+        for cta in cuentas:
+            destino = (cta.get("correo_recuperacion") or "").strip()
+            if destino and enviar_correo_promocional_smtp(destino, asunto, titulo_promo, mensaje_promo, temporada):
+                enviados += 1
+
+        if not forzar:
+            cursor.execute(
+                "INSERT INTO historial_promos (clave_ciclo, temporada, enviados) VALUES (%s, %s, %s) ON CONFLICT (clave_ciclo) DO NOTHING",
+                (clave_ciclo, temporada, enviados)
+            )
+
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+        return {"ok": True, "enviados": enviados, "temporada": temporada}
+    except Exception as e:
+        print(f"❌ Error en campaña promocional: {e}")
+        return {"ok": False, "error": str(e)}
+
+
+def iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600):
+    global _hilo_promos_iniciado
+    if _hilo_promos_iniciado or not DATABASE_URL:
+        return
+    _hilo_promos_iniciado = True
+
+    def _loop():
+        while True:
+            try:
+                ejecutar_campana_promocional(forzar=False)
+            except Exception as err:
+                print(f"Error en hilo de promos: {err}")
+            time.sleep(intervalo_segundos)
+
+    hilo = threading.Thread(target=_loop, daemon=True)
+    hilo.start()
+
+
+@app.route('/api/store/promo', methods=['GET'])
+def api_store_promo():
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 6')
+        apps = [dict(fila) for fila in cursor.fetchall()]
+        cursor.close()
+        conexion.close()
+        slides = generar_carrusel_automatico(apps)
+        return jsonify({
+            "ok": True,
+            "temporada": obtener_temporada_actual(),
+            "promos": slides
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/store/enviar_promo', methods=['POST'])
+def api_enviar_promo():
+    datos = request.get_json(silent=True) or {}
+    clave = datos.get("admin_key", "")
+    forzar = bool(datos.get("forzar", True))
+    if clave != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de administrador incorrecta."}), 403
+
+    resultado = ejecutar_campana_promocional(forzar=forzar)
+    status_code = 200 if resultado.get("ok") else 500
+    return jsonify(resultado), status_code
 
 
 # =====================================================================
@@ -1306,7 +1535,12 @@ def obtener_codigo_app(app_id):
         return jsonify({"error": str(e)}), 500
 
 
+if DATABASE_URL:
+    inicializar_base_datos()
+    iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
+
 if __name__ == '__main__':
     inicializar_base_datos()
+    iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
