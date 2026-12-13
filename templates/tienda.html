@@ -3,112 +3,160 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diamant Store - Ecosistema en la Nube</title>
+    <title>Diamant Store // Ecosistema en la Nube</title>
     <style>
         :root {
-            --bg-main: #0b0c10;
-            --bg-card: #16171d;
-            --bg-input: #242731;
-            --primary: #0a6ef2;
-            --primary-hover: #0056c6;
-            --success: #00ca71;
-            --danger: #ff3b30;
-            --danger-glow: rgba(255, 59, 48, 0.2);
-            --text-main: #ffffff;
-            --text-muted: #7c8491;
-            --border: #23252f;
-            --ota-color: #ff9500;
+            --bg-main: #07080c;
+            --bg-surface: #0e1017;
+            --bg-card: #131620;
+            --bg-input: #1b1f2d;
+            --primary: #00d2ff;
+            --primary-deep: #0a6ef2;
+            --accent: #a855f7;
+            --success: #00e676;
+            --danger: #ff2a55;
+            --danger-glow: rgba(255, 42, 85, 0.28);
+            --text-main: #f4f7fb;
+            --text-muted: #7f889c;
+            --border: #222738;
+            --ota-color: #ff9f1c;
+        }
+
+        * {
+            box-sizing: border-box;
         }
 
         body {
             font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
             background-color: var(--bg-main);
+            background-image:
+                radial-gradient(circle at 15% 10%, rgba(0, 210, 255, 0.08), transparent 36%),
+                radial-gradient(circle at 85% 18%, rgba(168, 85, 247, 0.08), transparent 40%),
+                linear-gradient(to bottom, rgba(10, 110, 242, 0.03), transparent 220px);
             color: var(--text-main);
             margin: 0;
             padding: 0;
+            min-height: 100vh;
         }
 
         /* 🗺️ BARRA DE NAVEGACIÓN SUPERIOR */
         nav {
-            background-color: rgba(22, 23, 29, 0.8);
-            backdrop-filter: blur(12px);
+            background-color: rgba(11, 13, 20, 0.84);
+            backdrop-filter: blur(14px);
             position: sticky;
             top: 0;
-            border-bottom: 1px solid var(--border);
+            border-bottom: 1px solid rgba(0, 210, 255, 0.14);
             z-index: 100;
-            padding: 15px 30px;
+            padding: 14px 28px;
         }
 
         .nav-container {
-            max-width: 1200px;
+            max-width: 1240px;
             margin: 0 auto;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            gap: 16px;
+            flex-wrap: wrap;
         }
 
         .logo {
             font-size: 20px;
-            font-weight: 800;
+            font-weight: 900;
             color: var(--primary);
             display: flex;
             align-items: center;
-            gap: 8px;
-            letter-spacing: -0.3px;
+            gap: 10px;
+            letter-spacing: -0.4px;
+            text-shadow: 0 0 18px rgba(0, 210, 255, 0.25);
+        }
+
+        .logo-chip {
+            font-size: 10px;
+            font-weight: 800;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            color: var(--bg-main);
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            padding: 3px 7px;
+            border-radius: 6px;
         }
 
         .logo span {
             color: var(--text-main);
-            font-weight: 400;
+            font-weight: 500;
         }
 
         .nav-right {
             display: flex;
             align-items: center;
-            gap: 20px;
+            gap: 14px;
+            flex-wrap: wrap;
         }
 
         .nav-tabs {
             display: flex;
-            gap: 12px;
+            gap: 8px;
             flex-wrap: wrap;
+            background: rgba(255, 255, 255, 0.02);
+            padding: 4px;
+            border-radius: 13px;
+            border: 1px solid var(--border);
         }
 
-        .tab-btn {
+        .tab-btn, .nav-link-pill {
             background: none;
             border: none;
             color: var(--text-muted);
-            font-size: 14px;
-            font-weight: 600;
-            padding: 8px 16px;
+            font-size: 13.5px;
+            font-weight: 700;
+            padding: 8px 14px;
             border-radius: 10px;
             cursor: pointer;
-            transition: all 0.25s ease;
+            text-decoration: none;
+            transition: all 0.22s ease;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
         }
 
-        .tab-btn:hover {
+        .tab-btn:hover, .nav-link-pill:hover {
             color: var(--text-main);
-            background-color: rgba(250,250,250,0.05);
+            background-color: rgba(255, 255, 255, 0.06);
         }
 
         .tab-btn.active {
-            color: var(--primary);
-            background-color: rgba(10, 110, 242, 0.15);
+            color: #07080c;
+            background: linear-gradient(90deg, var(--primary), #6ee7ff);
+            box-shadow: 0 2px 14px rgba(0, 210, 255, 0.32);
+        }
+
+        .nav-link-pill {
+            border: 1px solid rgba(168, 85, 247, 0.35);
+            background: rgba(168, 85, 247, 0.1);
+            color: #d8b4fe;
+        }
+
+        .nav-link-pill:hover {
+            background: rgba(168, 85, 247, 0.22);
+            color: #ffffff;
         }
 
         .user-badge {
-            font-size: 13px;
+            font-size: 12.5px;
             color: var(--success);
-            font-weight: 600;
-            background: rgba(0, 202, 113, 0.1);
+            font-weight: 700;
+            background: rgba(0, 230, 118, 0.1);
+            border: 1px solid rgba(0, 230, 118, 0.28);
             padding: 6px 12px;
-            border-radius: 20px;
+            border-radius: 999px;
         }
 
         .logout-link {
             color: var(--text-muted);
             text-decoration: none;
             font-size: 13px;
+            font-weight: 600;
             transition: color 0.2s;
         }
 
@@ -118,38 +166,106 @@
 
         /* 📦 CONTENEDOR PRINCIPAL */
         .main-container {
-            max-width: 1200px;
-            margin: 40px auto;
-            padding: 0 20px;
+            max-width: 1240px;
+            margin: 34px auto 60px auto;
+            padding: 0 22px;
         }
 
         .header-section {
-            margin-bottom: 32px;
+            margin-bottom: 26px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-end;
+            gap: 16px;
+            flex-wrap: wrap;
         }
 
         h1 {
-            font-size: 32px;
-            font-weight: 800;
-            margin: 0 0 8px 0;
-            letter-spacing: -0.5px;
+            font-size: 34px;
+            font-weight: 900;
+            margin: 0 0 6px 0;
+            letter-spacing: -0.7px;
+            background: linear-gradient(90deg, #ffffff 15%, var(--primary) 75%, var(--accent) 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
         }
 
         .sub {
             color: var(--text-muted);
-            font-size: 15px;
+            font-size: 14.5px;
             margin: 0;
         }
 
-        /* 🎠 CARRUSEL PROMOCIONAL AUTOMÁTICO */
+        .live-status {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 12px;
+            font-weight: 700;
+            color: #cbd5e1;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            padding: 7px 13px;
+            border-radius: 999px;
+        }
+
+        .live-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--success);
+            box-shadow: 0 0 10px var(--success);
+            animation: pulseDot 1.8s infinite;
+        }
+
+        /* ⚡ CARRUSEL PROMOCIONAL CON PERSONALIDAD */
         .promo-carousel {
-            background: linear-gradient(135deg, rgba(10, 110, 242, 0.18), rgba(22, 23, 29, 0.92));
-            border: 1px solid rgba(10, 110, 242, 0.35);
-            border-radius: 22px;
-            padding: 24px 26px;
-            margin-bottom: 28px;
             position: relative;
+            border-radius: 24px;
+            padding: 28px 30px;
+            margin-bottom: 28px;
             overflow: hidden;
-            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+            background:
+                linear-gradient(125deg, rgba(0, 210, 255, 0.15) 0%, rgba(19, 22, 32, 0.96) 46%, rgba(168, 85, 247, 0.16) 100%);
+            border: 1px solid rgba(0, 210, 255, 0.28);
+            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .promo-carousel::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            background-image: repeating-linear-gradient(
+                to bottom,
+                rgba(255, 255, 255, 0.025) 0px,
+                rgba(255, 255, 255, 0.025) 1px,
+                transparent 1px,
+                transparent 4px
+            );
+            pointer-events: none;
+            opacity: 0.45;
+        }
+
+        .promo-glow-orb {
+            position: absolute;
+            right: -60px;
+            top: -60px;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(0, 210, 255, 0.22), transparent 70%);
+            pointer-events: none;
+        }
+
+        .promo-inner {
+            position: relative;
+            z-index: 2;
+            transition: opacity 0.25s ease, transform 0.25s ease;
+        }
+
+        .promo-inner.switching {
+            opacity: 0.2;
+            transform: translateY(4px);
         }
 
         .promo-top-row {
@@ -157,49 +273,74 @@
             justify-content: space-between;
             align-items: center;
             gap: 12px;
-            margin-bottom: 12px;
+            margin-bottom: 14px;
+            flex-wrap: wrap;
+        }
+
+        .promo-meta-left {
+            display: flex;
+            align-items: center;
+            gap: 10px;
             flex-wrap: wrap;
         }
 
         .promo-tag {
-            display: inline-block;
-            background-color: rgba(10, 110, 242, 0.22);
-            color: #60a5fa;
-            border: 1px solid rgba(96, 165, 250, 0.35);
-            padding: 4px 11px;
-            border-radius: 999px;
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            background: linear-gradient(90deg, rgba(0, 210, 255, 0.22), rgba(168, 85, 247, 0.22));
+            color: #7dd3fc;
+            border: 1px solid rgba(125, 211, 252, 0.35);
+            padding: 5px 12px;
+            border-radius: 8px;
             font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.7px;
+            font-weight: 900;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+        }
+
+        .promo-slide-index {
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+            color: var(--primary);
+            background: rgba(0, 210, 255, 0.08);
+            border: 1px solid rgba(0, 210, 255, 0.2);
+            padding: 3px 9px;
+            border-radius: 6px;
         }
 
         .promo-season {
             font-size: 12px;
-            color: var(--text-muted);
-            font-weight: 600;
+            color: #cbd5e1;
+            font-weight: 700;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 5px 12px;
+            border-radius: 999px;
+            border: 1px solid var(--border);
         }
 
         .promo-content {
             display: flex;
             justify-content: space-between;
             align-items: center;
-            gap: 20px;
+            gap: 24px;
             flex-wrap: wrap;
         }
 
         .promo-title {
-            margin: 0 0 6px 0;
-            font-size: 22px;
-            font-weight: 800;
-            color: var(--text-main);
+            margin: 0 0 8px 0;
+            font-size: 26px;
+            font-weight: 900;
+            letter-spacing: -0.4px;
+            color: #ffffff;
         }
 
         .promo-subtitle {
             margin: 0;
-            font-size: 14px;
-            color: #cbd5e1;
-            max-width: 680px;
-            line-height: 1.5;
+            font-size: 14.5px;
+            color: #b8c2d4;
+            max-width: 710px;
+            line-height: 1.55;
         }
 
         .promo-actions {
@@ -209,60 +350,86 @@
         }
 
         .promo-btn {
-            background-color: var(--primary);
+            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
             color: #ffffff;
             border: none;
-            padding: 10px 16px;
+            padding: 11px 18px;
             border-radius: 12px;
             font-size: 13px;
-            font-weight: 700;
+            font-weight: 800;
             cursor: pointer;
-            transition: background-color 0.2s, transform 0.15s;
+            box-shadow: 0 6px 18px rgba(0, 210, 255, 0.28);
+            transition: transform 0.16s ease, box-shadow 0.2s ease;
         }
 
         .promo-btn:hover {
-            background-color: var(--primary-hover);
-            transform: translateY(-1px);
+            transform: translateY(-2px);
+            box-shadow: 0 10px 24px rgba(0, 210, 255, 0.42);
         }
 
         .promo-nav-btn {
-            background-color: rgba(255, 255, 255, 0.08);
+            background-color: rgba(255, 255, 255, 0.06);
             color: var(--text-main);
-            border: 1px solid var(--border);
-            width: 36px;
-            height: 36px;
-            border-radius: 10px;
-            font-size: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            width: 38px;
+            height: 38px;
+            border-radius: 11px;
+            font-size: 17px;
             font-weight: bold;
             cursor: pointer;
-            transition: background-color 0.2s;
+            transition: all 0.2s ease;
         }
 
         .promo-nav-btn:hover {
-            background-color: rgba(255, 255, 255, 0.16);
+            background-color: rgba(0, 210, 255, 0.18);
+            border-color: var(--primary);
+        }
+
+        .promo-footer {
+            position: relative;
+            z-index: 2;
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+
+        .promo-progress-track {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.09);
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        .promo-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, var(--primary), var(--accent));
+            transition: width 0.12s linear;
         }
 
         .promo-dots {
             display: flex;
             gap: 7px;
-            margin-top: 16px;
+            align-items: center;
         }
 
         .promo-dot {
-            width: 8px;
-            height: 8px;
+            width: 9px;
+            height: 9px;
             border-radius: 50%;
             background-color: rgba(255, 255, 255, 0.22);
             border: none;
             padding: 0;
             cursor: pointer;
-            transition: all 0.2s;
+            transition: all 0.22s ease;
         }
 
         .promo-dot.active {
-            width: 22px;
+            width: 26px;
             border-radius: 999px;
-            background-color: var(--primary);
+            background: linear-gradient(90deg, var(--primary), var(--accent));
         }
 
         /* 🔎 BARRA DE BÚSQUEDA Y FILTRO */
@@ -275,38 +442,45 @@
 
         .store-search-input {
             flex: 1;
-            min-width: 230px;
-            padding: 11px 14px;
+            min-width: 240px;
+            padding: 12px 16px;
             background-color: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: 13px;
             color: var(--text-main);
-            font-size: 13.5px;
+            font-size: 14px;
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
+
+        .store-search-input:focus, .store-filter-select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
         }
 
         .store-filter-select {
-            width: 190px;
-            padding: 11px 14px;
+            width: 210px;
+            padding: 12px 14px;
             background-color: var(--bg-card);
             border: 1px solid var(--border);
-            border-radius: 12px;
+            border-radius: 13px;
             color: var(--text-main);
             font-size: 13.5px;
+            font-weight: 600;
         }
 
         /* 📦 PANEL EXCLUSIVO MONITOR OTA */
         .ota-monitor-card {
-            background: linear-gradient(135deg, rgba(255, 149, 0, 0.1), rgba(22, 23, 29, 0.6));
-            border: 1px solid rgba(255, 149, 0, 0.25);
+            background: linear-gradient(125deg, rgba(255, 159, 28, 0.12), rgba(19, 22, 32, 0.92));
+            border: 1px solid rgba(255, 159, 28, 0.3);
             border-radius: 20px;
-            padding: 20px;
-            margin-bottom: 28px;
+            padding: 18px 22px;
+            margin-bottom: 26px;
             display: flex;
             justify-content: space-between;
             align-items: center;
             flex-wrap: wrap;
             gap: 14px;
-            box-shadow: 0 4px 20px rgba(255, 149, 0, 0.05);
         }
 
         .ota-info-layout {
@@ -316,32 +490,34 @@
         }
 
         .ota-icon-badge {
-            width: 45px;
-            height: 45px;
-            background-color: rgba(255, 149, 0, 0.15);
+            width: 46px;
+            height: 46px;
+            background-color: rgba(255, 159, 28, 0.16);
+            border: 1px solid rgba(255, 159, 28, 0.35);
             color: var(--ota-color);
-            font-size: 18px;
+            font-size: 13px;
+            letter-spacing: 0.6px;
             display: flex;
             align-items: center;
             justify-content: center;
-            border-radius: 12px;
-            font-weight: bold;
+            border-radius: 13px;
+            font-weight: 900;
         }
 
         .ota-server-tag {
-            background-color: rgba(255, 255, 255, 0.05);
-            padding: 8px 14px;
+            background-color: rgba(0, 0, 0, 0.35);
+            padding: 8px 13px;
             border-radius: 10px;
-            font-size: 13px;
-            font-family: monospace;
-            color: #d1d5db;
-            border: 1px solid var(--border);
+            font-size: 12.5px;
+            font-family: 'Consolas', monospace;
+            color: #fcd34d;
+            border: 1px solid rgba(255, 159, 28, 0.25);
         }
 
         /* 🛍️ VISTA TIENDA: GRID DE APLICACIONES */
         .store-grid {
             display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+            grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
             gap: 20px;
         }
 
@@ -354,32 +530,33 @@
             flex-direction: column;
             justify-content: space-between;
             position: relative;
-            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
         }
 
         .app-card:hover {
-            transform: translateY(-4px);
-            border-color: #313543;
-            box-shadow: 0 12px 30px rgba(0,0,0,0.3);
+            transform: translateY(-5px);
+            border-color: rgba(0, 210, 255, 0.45);
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(0, 210, 255, 0.08);
         }
 
         .card-top {
             display: flex;
             gap: 15px;
-            margin-bottom: 15px;
+            margin-bottom: 14px;
         }
 
         .app-icon {
-            width: 55px;
-            height: 55px;
-            background: linear-gradient(135deg, var(--primary), #00c6ff);
+            width: 54px;
+            height: 54px;
+            background: linear-gradient(135deg, var(--primary-deep), var(--primary), var(--accent));
             border-radius: 15px;
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 24px;
-            font-weight: bold;
-            box-shadow: 0 4px 10px rgba(10, 110, 242, 0.2);
+            font-size: 22px;
+            font-weight: 900;
+            color: #ffffff;
+            box-shadow: 0 6px 16px rgba(10, 110, 242, 0.28);
             flex-shrink: 0;
         }
 
@@ -391,8 +568,8 @@
 
         .app-title {
             font-size: 17px;
-            font-weight: 700;
-            margin: 0 0 2px 0;
+            font-weight: 800;
+            margin: 0 0 3px 0;
         }
 
         .app-title a {
@@ -408,29 +585,32 @@
         .app-meta {
             display: flex;
             align-items: center;
-            gap: 6px;
+            gap: 7px;
             margin-top: 2px;
         }
 
         .badge {
-            background-color: rgba(255,255,255,0.08);
+            background-color: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.08);
             padding: 2px 8px;
             border-radius: 6px;
             font-size: 11px;
-            color: #d1d5db;
+            font-weight: 600;
+            color: #cbd5e1;
         }
 
         .version {
             color: var(--success);
             font-size: 12px;
-            font-weight: 600;
+            font-weight: 800;
+            font-family: 'Consolas', monospace;
         }
 
         .app-desc {
-            color: #a3aab6;
+            color: #9aa3b8;
             font-size: 13.5px;
-            line-height: 1.5;
-            margin: 0 0 20px 0;
+            line-height: 1.52;
+            margin: 0 0 18px 0;
             flex-grow: 1;
             display: -webkit-box;
             -webkit-line-clamp: 3;
@@ -453,66 +633,68 @@
             padding: 10px 14px;
             border-radius: 12px;
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 700;
             transition: all 0.2s;
-            border: 1px solid rgba(255,255,255,0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
         }
 
         .download-btn:hover:not(:disabled) {
-            background-color: var(--primary);
-            box-shadow: 0 4px 12px rgba(10, 110, 242, 0.3);
+            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
+            border-color: transparent;
+            box-shadow: 0 6px 16px rgba(0, 210, 255, 0.25);
         }
 
         .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.06);
-            color: #d1d5db;
+            background-color: rgba(255, 255, 255, 0.05);
+            color: #cbd5e1;
             text-decoration: none;
             padding: 10px 12px;
             border-radius: 12px;
             font-size: 13px;
-            font-weight: 600;
+            font-weight: 700;
             text-align: center;
             transition: all 0.2s;
-            border: 1px solid rgba(255,255,255,0.04);
+            border: 1px solid rgba(255, 255, 255, 0.06);
         }
 
         .btn-secondary:hover {
-            background-color: rgba(255, 255, 255, 0.14);
-            color: white;
+            background-color: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
         }
 
         .btn-delete {
-            background-color: rgba(255, 59, 48, 0.1);
+            background-color: rgba(255, 42, 85, 0.12);
             color: var(--danger);
             text-decoration: none;
             padding: 10px 12px;
             border-radius: 12px;
             font-size: 13px;
-            font-weight: bold;
+            font-weight: 800;
             text-align: center;
+            border: 1px solid rgba(255, 42, 85, 0.25);
             transition: all 0.2s;
         }
 
         .btn-delete:hover {
             background-color: var(--danger);
-            color: white;
+            color: #ffffff;
         }
 
         /* 🖥️ SECCIÓN IDE PROGRAMADOR EN LA NUBE */
         .ide-container {
             display: grid;
-            grid-template-columns: 330px 1fr;
-            gap: 30px;
+            grid-template-columns: 335px 1fr;
+            gap: 28px;
             background-color: var(--bg-card);
             border: 1px solid var(--border);
             border-radius: 24px;
-            padding: 30px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.2);
+            padding: 28px;
+            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
         }
 
         .ide-sidebar {
             border-right: 1px solid var(--border);
-            padding-right: 20px;
+            padding-right: 22px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -524,12 +706,12 @@
 
         label {
             display: block;
-            font-size: 11.5px;
-            font-weight: 700;
+            font-size: 11px;
+            font-weight: 800;
             color: var(--text-muted);
             margin-bottom: 7px;
             text-transform: uppercase;
-            letter-spacing: 0.8px;
+            letter-spacing: 0.9px;
         }
 
         input, select, textarea {
@@ -540,21 +722,20 @@
             border-radius: 12px;
             color: var(--text-main);
             font-size: 13.5px;
-            box-sizing: border-box;
             transition: all 0.2s ease;
         }
 
         input:focus, select:focus, textarea:focus {
             outline: none;
             border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(10, 110, 242, 0.25);
+            box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.18);
         }
 
         .code-editor {
             font-family: 'Consolas', 'Courier New', monospace;
-            background-color: #050508;
-            color: #00ff66;
-            border: 1px solid #1a1a24;
+            background-color: #05070c;
+            color: #22ff88;
+            border: 1px solid #1e2638;
             padding: 20px;
             border-radius: 14px;
             height: 520px;
@@ -564,27 +745,27 @@
         }
 
         .code-editor:focus {
-            border-color: #00ca71;
-            box-shadow: 0 0 0 3px rgba(0, 202, 113, 0.15);
+            border-color: var(--success);
+            box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.15);
         }
 
         .submit-btn {
-            background-color: var(--primary);
+            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
             color: white;
             border: none;
             padding: 14px;
             width: 100%;
             border-radius: 12px;
-            font-size: 15px;
-            font-weight: 700;
+            font-size: 14.5px;
+            font-weight: 800;
             cursor: pointer;
             transition: all 0.2s ease;
             margin-top: 10px;
         }
 
         .submit-btn:hover {
-            background-color: var(--primary-hover);
-            box-shadow: 0 4px 15px rgba(10, 110, 242, 0.4);
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(0, 210, 255, 0.35);
         }
 
         /* 🔐 GESTIÓN DE CUENTAS EN LA NUBE */
@@ -595,7 +776,7 @@
             border: 1px solid var(--border);
             border-radius: 24px;
             padding: 30px;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
         }
 
         .account-status-box {
@@ -605,7 +786,7 @@
             padding: 16px;
             margin-bottom: 22px;
             font-size: 13.5px;
-            line-height: 1.6;
+            line-height: 1.65;
         }
 
         .account-actions-row {
@@ -616,9 +797,9 @@
         }
 
         .btn-warn-temp {
-            background-color: rgba(255, 149, 0, 0.16);
+            background-color: rgba(255, 159, 28, 0.15);
             color: var(--ota-color);
-            border: 1px solid rgba(255, 149, 0, 0.4);
+            border: 1px solid rgba(255, 159, 28, 0.4);
             padding: 13px;
             border-radius: 12px;
             font-size: 13.5px;
@@ -629,13 +810,13 @@
 
         .btn-warn-temp:hover {
             background-color: var(--ota-color);
-            color: #0b0c10;
+            color: #07080c;
         }
 
         .btn-danger-perm {
-            background-color: rgba(255, 59, 48, 0.16);
+            background-color: rgba(255, 42, 85, 0.15);
             color: var(--danger);
-            border: 1px solid rgba(255, 59, 48, 0.4);
+            border: 1px solid rgba(255, 42, 85, 0.4);
             padding: 13px;
             border-radius: 12px;
             font-size: 13.5px;
@@ -657,16 +838,15 @@
             display: none;
         }
 
-        /* Caja de Autenticación */
         .auth-box {
             background: var(--bg-card);
             border: 1px solid var(--border);
             padding: 35px;
             border-radius: 24px;
-            max-width: 400px;
+            max-width: 410px;
             margin: 50px auto;
             text-align: center;
-            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
         }
 
         .auth-btn-register {
@@ -675,13 +855,8 @@
             color: var(--primary);
             cursor: pointer;
             font-size: 13.5px;
-            font-weight: 600;
+            font-weight: 700;
             margin-top: 15px;
-            transition: color 0.2s;
-        }
-
-        .auth-btn-register:hover {
-            color: #539eff;
         }
 
         .hidden {
@@ -700,11 +875,8 @@
         /* 🚨 MODAL DE COMPILACIÓN CYBERPUNK */
         .cyber-modal-overlay {
             position: fixed;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            background-color: rgba(5, 5, 8, 0.85);
+            inset: 0;
+            background-color: rgba(4, 5, 10, 0.86);
             backdrop-filter: blur(8px);
             display: flex;
             align-items: center;
@@ -712,7 +884,7 @@
             z-index: 1000;
             opacity: 0;
             pointer-events: none;
-            transition: opacity 0.3s ease;
+            transition: opacity 0.25s ease;
         }
 
         .cyber-modal-overlay.active {
@@ -721,20 +893,13 @@
         }
 
         .cyber-modal {
-            background-color: #120505;
+            background-color: #14060b;
             border: 2px solid var(--danger);
-            box-shadow: 0 0 30px var(--danger-glow);
+            box-shadow: 0 0 36px var(--danger-glow);
             border-radius: 20px;
             width: 90%;
             max-width: 600px;
-            padding: 30px;
-            position: relative;
-            transform: scale(0.9);
-            transition: transform 0.3s ease;
-        }
-
-        .cyber-modal-overlay.active .cyber-modal {
-            transform: scale(1);
+            padding: 28px;
         }
 
         .cyber-header {
@@ -742,60 +907,61 @@
             align-items: center;
             gap: 12px;
             color: var(--danger);
-            font-size: 20px;
-            font-weight: 800;
-            margin-bottom: 15px;
+            font-size: 19px;
+            font-weight: 900;
+            margin-bottom: 14px;
             text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .cyber-alert-icon {
-            font-size: 24px;
-            animation: blink 1s infinite alternate;
         }
 
         .cyber-body-text {
             color: #e5e7eb;
             font-size: 14px;
-            margin-bottom: 20px;
-            line-height: 1.5;
+            margin-bottom: 18px;
+            line-height: 1.55;
         }
 
         .cyber-console {
             font-family: 'Consolas', 'Courier New', monospace;
-            background-color: #000000;
+            background-color: #050204;
             border-left: 4px solid var(--danger);
-            color: #ffb3b3;
+            color: #ffb3c1;
             padding: 15px;
-            border-radius: 8px;
-            font-size: 13.5px;
+            border-radius: 10px;
+            font-size: 13px;
             line-height: 1.6;
             overflow-x: auto;
             max-height: 200px;
             white-space: pre-wrap;
-            margin-bottom: 25px;
+            margin-bottom: 22px;
         }
 
         .cyber-btn {
             background-color: var(--danger);
             color: white;
             border: none;
-            padding: 12px 24px;
-            font-size: 14px;
-            font-weight: 700;
+            padding: 11px 22px;
+            font-size: 13.5px;
+            font-weight: 800;
             border-radius: 10px;
             cursor: pointer;
-            transition: background-color 0.2s;
             float: right;
         }
 
-        .cyber-btn:hover {
-            background-color: #b3241b;
+        @keyframes pulseDot {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.25); opacity: 0.65; }
         }
 
-        @keyframes blink {
-            0% { opacity: 0.3; }
-            100% { opacity: 1; }
+        @media (max-width: 880px) {
+            .ide-container {
+                grid-template-columns: 1fr;
+            }
+            .ide-sidebar {
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+                padding-right: 0;
+                padding-bottom: 20px;
+            }
         }
     </style>
 </head>
@@ -804,8 +970,7 @@
     <div id="errorModalOverlay" class="cyber-modal-overlay">
         <div class="cyber-modal">
             <div class="cyber-header">
-                <span class="cyber-alert-icon">⚠️</span>
-                <span>Diamant OS Cloud Reviewer</span>
+                <span>⚠️ Diamant OS Cloud Reviewer</span>
             </div>
             <p class="cyber-body-text">Se ha interceptado un error de sintaxis crítica al procesar tu código fuente. El motor de compilación en la nube ha detenido la subida de manera preventiva:</p>
             <div id="errorConsoleMessage" class="cyber-console">Error al parsear el árbol de sintaxis de C#.</div>
@@ -815,49 +980,69 @@
 
     <nav>
         <div class="nav-container">
-            <div class="logo">Diamant <span>Cloud Store</span></div>
+            <div class="logo">
+                <span>Diamant</span> <span>Cloud Store</span>
+                <span class="logo-chip">OS CORE</span>
+            </div>
             <div class="nav-right">
                 <div class="nav-tabs">
                     <button class="tab-btn active" onclick="switchTab('tienda', this)">🛍️ Explorar Tienda</button>
-                    <button class="tab-btn" onclick="switchTab('developer', this)">🛠️ Consola de Desarrollador</button>
+                    <button class="tab-btn" onclick="switchTab('developer', this)">🛠️ Consola Dev</button>
                     {% if usuario %}
-                        <button class="tab-btn" onclick="switchTab('cuentas', this)">🔐 Cuentas en la Nube</button>
+                        <button class="tab-btn" onclick="switchTab('cuentas', this)">🔐 Cuentas</button>
                     {% endif %}
                 </div>
+                <a href="/panel_promos" class="nav-link-pill">📣 Panel Promos</a>
                 {% if usuario %}
-                    <span class="user-badge">👨‍💻 {{ usuario }}</span>
-                    <a href="/logout" class="logout-link">Cerrar Sesión</a>
+                    <span class="user-badge">⚡ {{ usuario }}</span>
+                    <a href="/logout" class="logout-link">Salir</a>
                 {% endif %}
             </div>
         </div>
     </nav>
 
     <div class="main-container">
-        
         <div id="view-tienda">
             <div class="header-section">
-                <h1>Nube en Producción Real ☁️</h1>
-                <p class="sub">Repositorio oficial de paquetes binarios para Diamant OS Core.</p>
+                <div>
+                    <h1>Nube en Producción Real ☁️</h1>
+                    <p class="sub">Repositorio oficial de paquetes binarios y módulos para el ecosistema Diamant.</p>
+                </div>
+                <div class="live-status">
+                    <span class="live-dot"></span>
+                    <span>DIAMANT CLOUD ONLINE</span>
+                </div>
             </div>
 
-            <!-- 🎠 CARRUSEL PROMOCIONAL DINÁMICO -->
-            <div id="promoCarousel" class="promo-carousel">
-                <div class="promo-top-row">
-                    <span id="promoTag" class="promo-tag">DESTACADO</span>
-                    <span id="promoSeason" class="promo-season">Cargando temporada...</span>
-                </div>
-                <div class="promo-content">
-                    <div>
-                        <h2 id="promoTitle" class="promo-title">Novedades en Diamant Store</h2>
-                        <p id="promoSubtitle" class="promo-subtitle">Sincronizando destacados desde Diamant Cloud...</p>
+            <!-- ⚡ CARRUSEL PROMOCIONAL CON VIBRA DE SISTEMA -->
+            <div id="promoCarousel" class="promo-carousel" onmouseenter="pausarAutoPromo(true)" onmouseleave="pausarAutoPromo(false)">
+                <div class="promo-glow-orb"></div>
+                <div id="promoInner" class="promo-inner">
+                    <div class="promo-top-row">
+                        <div class="promo-meta-left">
+                            <span id="promoTag" class="promo-tag">DESTACADO</span>
+                            <span id="promoSlideIndex" class="promo-slide-index">01 / 01</span>
+                        </div>
+                        <span id="promoSeason" class="promo-season">Temporada: Sincronizando...</span>
                     </div>
-                    <div class="promo-actions">
-                        <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(-1)" title="Anterior">‹</button>
-                        <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(1)" title="Siguiente">›</button>
-                        <button type="button" id="promoActionBtn" class="promo-btn" onclick="irAppPromoActual()">Ver en tienda</button>
+                    <div class="promo-content">
+                        <div>
+                            <h2 id="promoTitle" class="promo-title">Novedades en Diamant Store</h2>
+                            <p id="promoSubtitle" class="promo-subtitle">Cargando destacados desde Diamant Cloud...</p>
+                        </div>
+                        <div class="promo-actions">
+                            <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(-1)" title="Anterior">‹</button>
+                            <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(1)" title="Siguiente">›</button>
+                            <button type="button" id="promoActionBtn" class="promo-btn" onclick="irAppPromoActual()">Explorar app →</button>
+                        </div>
                     </div>
                 </div>
-                <div id="promoDots" class="promo-dots"></div>
+                <div class="promo-footer">
+                    <div class="promo-progress-track">
+                        <div id="promoProgressFill" class="promo-progress-fill"></div>
+                    </div>
+                    <div id="promoDots" class="promo-dots"></div>
+                </div>
             </div>
 
             {% if usuario %}
@@ -869,16 +1054,16 @@
                         <p style="margin: 0; font-size: 13px; color: var(--text-muted);">Servidor de actualizaciones en segundo plano listo para AjustesControl.cs</p>
                     </div>
                 </div>
-                <div style="display: flex; gap: 10px; align-items: center;">
+                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                     <span class="ota-server-tag">GET /version.txt</span>
-                    <a href="/update.zip" class="download-btn" style="background-color: rgba(255,149,0,0.15); color: var(--ota-color); border: 1px solid rgba(255,149,0,0.3);">📥 Descargar update.zip</a>
+                    <a href="/update.zip" class="download-btn" style="background-color: rgba(255,159,28,0.16); color: var(--ota-color); border: 1px solid rgba(255,159,28,0.35);">📥 Descargar update.zip</a>
                 </div>
             </div>
             {% endif %}
 
             <!-- 🔎 BUSCADOR Y FILTRO -->
             <div class="store-toolbar">
-                <input type="text" id="buscarAppInput" class="store-search-input" placeholder="Buscar app, autor o función..." oninput="filtrarTienda()">
+                <input type="text" id="buscarAppInput" class="store-search-input" placeholder="Buscar app, autor, versión o función..." oninput="filtrarTienda()">
                 <select id="filtroCategoriaSelect" class="store-filter-select" onchange="filtrarTienda()">
                     <option value="">Todas las categorías</option>
                     <option value="Juegos">🎮 Juegos</option>
@@ -901,7 +1086,7 @@
                                     <span class="badge">{{ app.categoria }}</span>
                                     <span class="version">v{{ app.version }}</span>
                                 </div>
-                                <div style="font-size: 11px; color: var(--text-muted); margin-top: 4px;">Autor: {{ app.autor }}</div>
+                                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Autor: {{ app.autor }}</div>
                             </div>
                         </div>
                         <p class="app-desc">{{ app.descripcion }}</p>
@@ -918,7 +1103,7 @@
                         {% if app.pagina_web %}
                             <a href="{{ app.pagina_web }}" class="btn-secondary" target="_blank" title="Visitar página oficial">🌐 Web</a>
                         {% endif %}
-                        
+
                         {% if usuario == app.autor %}
                             <a href="/eliminar/{{ app.id }}" class="btn-delete" title="Eliminar Software">🗑️</a>
                         {% endif %}
@@ -927,7 +1112,7 @@
                 {% else %}
                 <div class="empty-state">
                     <p style="font-size: 18px; margin: 0 0 8px 0; color: white;">La tienda está limpia y lista ✨</p>
-                    <p style="font-size: 14px; margin: 0;">Pásate a la pestaña de Programador para cargar el primer ejecutable de tu sistema.</p>
+                    <p style="font-size: 14px; margin: 0;">Pásate a la pestaña de Consola Dev para cargar el primer ejecutable de tu sistema.</p>
                 </div>
                 {% endfor %}
             </div>
@@ -950,9 +1135,11 @@
                     </form>
                 </div>
             {% else %}
-                <div class="header-section" style="text-align: center;">
-                    <h1>Consola de Ingeniero Diamant ID</h1>
-                    <p class="sub">Escribe tus algoritmos y compila de forma directa en el almacenamiento global.</p>
+                <div class="header-section">
+                    <div>
+                        <h1>Consola de Ingeniero Diamant ID</h1>
+                        <p class="sub">Escribe tus algoritmos y compila de forma directa en el almacenamiento global.</p>
+                    </div>
                 </div>
 
                 <form id="uploadForm" action="/subir" method="POST">
@@ -1005,14 +1192,14 @@ namespace DiamantApps
         public MiModuloCloud()
         {
             this.BackColor = Color.FromArgb(20, 20, 30);
-            
+
             Label titulo = new Label();
             titulo.Text = "Diamant OS Cloud Run";
             titulo.ForeColor = Color.Chartreuse;
             titulo.Font = new Font("Segoe UI", 14, FontStyle.Bold);
             titulo.Location = new Point(25, 40);
             titulo.AutoSize = true;
-            
+
             this.Controls.Add(titulo);
         }
     }
@@ -1025,9 +1212,11 @@ namespace DiamantApps
 
         {% if usuario %}
         <div id="view-cuentas" class="hidden">
-            <div class="header-section" style="text-align: center;">
-                <h1>Gestión de Cuentas en la Nube 🔐</h1>
-                <p class="sub">Desactiva temporalmente o elimina permanentemente una Diamant Account desde la nube.</p>
+            <div class="header-section">
+                <div>
+                    <h1>Gestión de Cuentas en la Nube 🔐</h1>
+                    <p class="sub">Desactiva temporalmente o elimina permanentemente una Diamant Account desde la nube.</p>
+                </div>
             </div>
 
             <div class="account-panel-card">
@@ -1054,7 +1243,6 @@ namespace DiamantApps
             </div>
         </div>
         {% endif %}
-
     </div>
 
     <script>
@@ -1062,6 +1250,9 @@ namespace DiamantApps
         let promosLista = [];
         let indicePromoActual = 0;
         let temporizadorCarrusel = null;
+        let progresoCarrusel = 0;
+        let pausadoPromo = false;
+        const DURACION_SLIDE_MS = 6500;
 
         async function cargarCarruselPromo() {
             try {
@@ -1085,24 +1276,33 @@ namespace DiamantApps
 
         function renderizarSlidePromo() {
             if (!promosLista.length) return;
-            const slide = promosLista[indicePromoActual];
-            document.getElementById('promoTag').textContent = slide.etiqueta || 'DESTACADO';
-            document.getElementById('promoTitle').textContent = slide.titulo || 'Novedad';
-            document.getElementById('promoSubtitle').textContent = slide.subtitulo || '';
+            const inner = document.getElementById('promoInner');
+            if (inner) inner.classList.add('switching');
 
-            const dotsContainer = document.getElementById('promoDots');
-            dotsContainer.innerHTML = '';
-            promosLista.forEach((_, idx) => {
-                const dot = document.createElement('button');
-                dot.type = 'button';
-                dot.className = `promo-dot ${idx === indicePromoActual ? 'active' : ''}`;
-                dot.onclick = () => {
-                    indicePromoActual = idx;
-                    renderizarSlidePromo();
-                    iniciarAutoAvancePromo();
-                };
-                dotsContainer.appendChild(dot);
-            });
+            setTimeout(() => {
+                const slide = promosLista[indicePromoActual];
+                document.getElementById('promoTag').textContent = slide.etiqueta || 'DESTACADO';
+                document.getElementById('promoTitle').textContent = slide.titulo || 'Novedad';
+                document.getElementById('promoSubtitle').textContent = slide.subtitulo || '';
+                document.getElementById('promoSlideIndex').textContent =
+                    `${String(indicePromoActual + 1).padStart(2, '0')} / ${String(promosLista.length).padStart(2, '0')}`;
+
+                const dotsContainer = document.getElementById('promoDots');
+                dotsContainer.innerHTML = '';
+                promosLista.forEach((_, idx) => {
+                    const dot = document.createElement('button');
+                    dot.type = 'button';
+                    dot.className = `promo-dot ${idx === indicePromoActual ? 'active' : ''}`;
+                    dot.onclick = () => {
+                        indicePromoActual = idx;
+                        renderizarSlidePromo();
+                        iniciarAutoAvancePromo();
+                    };
+                    dotsContainer.appendChild(dot);
+                });
+
+                if (inner) inner.classList.remove('switching');
+            }, 110);
         }
 
         function moverSlidePromo(delta) {
@@ -1112,15 +1312,35 @@ namespace DiamantApps
             iniciarAutoAvancePromo();
         }
 
+        function pausarAutoPromo(estado) {
+            pausadoPromo = estado;
+        }
+
         function iniciarAutoAvancePromo() {
             if (temporizadorCarrusel) {
                 clearInterval(temporizadorCarrusel);
             }
+            progresoCarrusel = 0;
+            const barra = document.getElementById('promoProgressFill');
+            if (barra) barra.style.width = '0%';
+
             if (promosLista.length > 1) {
+                const pasoMs = 100;
+                const incremento = (pasoMs / DURACION_SLIDE_MS) * 100;
                 temporizadorCarrusel = setInterval(() => {
-                    indicePromoActual = (indicePromoActual + 1) % promosLista.length;
-                    renderizarSlidePromo();
-                }, 6500);
+                    if (pausadoPromo) return;
+                    progresoCarrusel += incremento;
+                    if (barra) barra.style.width = `${Math.min(progresoCarrusel, 100)}%`;
+
+                    if (progresoCarrusel >= 100) {
+                        progresoCarrusel = 0;
+                        indicePromoActual = (indicePromoActual + 1) % promosLista.length;
+                        renderizarSlidePromo();
+                        if (barra) barra.style.width = '0%';
+                    }
+                }, pasoMs);
+            } else if (barra) {
+                barra.style.width = '100%';
             }
         }
 
@@ -1251,9 +1471,9 @@ namespace DiamantApps
             const feedback = document.getElementById('feedbackCuenta');
             if (!feedback) return;
             feedback.style.display = 'block';
-            feedback.style.backgroundColor = ok ? 'rgba(0, 202, 113, 0.14)' : 'rgba(255, 59, 48, 0.14)';
-            feedback.style.border = ok ? '1px solid rgba(0, 202, 113, 0.4)' : '1px solid rgba(255, 59, 48, 0.4)';
-            feedback.style.color = ok ? '#7ef9c0' : '#ff9b95';
+            feedback.style.backgroundColor = ok ? 'rgba(0, 230, 118, 0.14)' : 'rgba(255, 42, 85, 0.14)';
+            feedback.style.border = ok ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid rgba(255, 42, 85, 0.4)';
+            feedback.style.color = ok ? '#7ef9c0' : '#ff9bb0';
             feedback.innerText = texto;
         }
 
