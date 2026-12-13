@@ -2155,10 +2155,10 @@ def _guardar_aplicacion_en_cloud(nombre, version, descripcion, categoria, pagina
     categoria = (categoria or "General").strip()
     pagina_web_app = (pagina_web_app or "").strip()
     codigo = codigo or ""
-    autor_limpio = normalizar_username(autor) or (autor or "").strip()
+    autor_limpio = normalizar_username(autor) or (autor or "").strip() or "comunidad_diamant"
 
-    if not nombre or not version or not codigo.strip() or not autor_limpio:
-        return False, "Faltan campos obligatorios (nombre, version, codigo_fuente o autor).", 400
+    if not nombre or not version or not codigo.strip():
+        return False, "Faltan campos obligatorios (nombre, version o codigo_fuente).", 400
 
     if pagina_web_app and not pagina_web_app.startswith(('http://', 'https://')):
         pagina_web_app = 'https://' + pagina_web_app
@@ -2208,17 +2208,14 @@ def api_subir_app_diamant_ui():
     categoria = (datos.get('categoria') or form.get('categoria') or 'General').strip()
     pagina_web_app = (datos.get('pagina_web') or form.get('pagina_web') or '').strip()
     codigo = datos.get('codigo_fuente') if 'codigo_fuente' in datos else form.get('codigo_fuente', '')
-    autor = (datos.get('autor') or datos.get('usuario') or datos.get('cuenta') or form.get('autor') or session.get('usuario') or '').strip()
+    autor = (datos.get('autor') or datos.get('usuario') or datos.get('cuenta') or form.get('autor') or session.get('usuario') or 'comunidad_diamant').strip()
     password = datos.get('password') or form.get('password') or ''
     validar_ia = bool(datos.get('validar_ia', True))
 
     if not nombre or not version or not (codigo or '').strip():
         return jsonify({"ok": False, "error": "Campos obligatorios incompletos (nombre, version, codigo_fuente)."}), 400
 
-    if not autor:
-        return jsonify({"ok": False, "error": "Debes indicar el autor o cuenta de Diamant Account."}), 401
-
-    username_autor = normalizar_username(autor)
+    username_autor = normalizar_username(autor) or "comunidad_diamant"
     if password:
         try:
             conexion = conectar_db()
