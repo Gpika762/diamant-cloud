@@ -22,7 +22,7 @@ DATABASE_URL = os.environ.get("DATABASE_URL")
 
 OPENROUTER_API_KEY = os.environ.get("DIAMANTKEY", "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")
 
-# 🔒 CONTRASEÑA ADMINISTRADOR PARA MANDAR LA UPDATE DESDE LA WEB
+# 🔒 CONTRASEÑA ADMINISTRADOR PARA MANDAR LA UPDATE Y GESTIONAR CUENTAS DESDE LA WEB
 ADMIN_PASSWORD_UPDATE = os.environ.get("ADMIN_PASSWORD_UPDATE", "diamant_admin_os_2026")
 
 # 📧 CONFIGURACIÓN SMTP (Gmail App Password)
@@ -616,13 +616,16 @@ def gestionar_eliminacion_diamant_account():
     datos = request.json or {}
     username_limpio = normalizar_username(datos.get('cuenta', ''))
     password = datos.get('password', '')
+    admin_key = datos.get('admin_key', '')
     tipo_eliminacion = (datos.get('tipo') or 'permanente').strip().lower()
 
-    if not username_limpio or not password:
-        return jsonify({"ok": False, "message": "Debes ingresar cuenta y contraseña."}), 400
+    if not username_limpio:
+        return jsonify({"ok": False, "message": "Debes ingresar la cuenta."}), 400
 
-    if tipo_eliminacion not in ("temporal", "permanente"):
-        return jsonify({"ok": False, "message": "Tipo de eliminación no válido."}), 400
+    if tipo_eliminacion not in ("temporal", "permanente", "activar"):
+        return jsonify({"ok": False, "message": "Tipo de acción no válido."}), 400
+
+    es_admin = bool(admin_key and admin_key == ADMIN_PASSWORD_UPDATE)
 
     try:
         conexion = conectar_db()
@@ -630,10 +633,25 @@ def gestionar_eliminacion_diamant_account():
         cursor.execute('SELECT password, avatar_url FROM usuarios WHERE username = %s', (username_limpio,))
         fila = cursor.fetchone()
 
-        if not fila or not check_password_hash(fila[0], password):
+        if not fila:
             cursor.close()
             conexion.close()
-            return jsonify({"ok": False, "message": "Contraseña incorrecta."}), 401
+            return jsonify({"ok": False, "message": "La cuenta no existe."}), 404
+
+        if not es_admin and not check_password_hash(fila[0], password):
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "Contraseña o clave de administrador incorrecta."}), 401
+
+        if tipo_eliminacion == "activar":
+            cursor.execute(
+                "UPDATE usuarios SET estado_cuenta = 'activa' WHERE username = %s",
+                (username_limpio,)
+            )
+            conexion.commit()
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": True, "message": "Cuenta reactivada correctamente."}), 200
 
         if tipo_eliminacion == "temporal":
             cursor.execute(
@@ -718,8 +736,9 @@ def panel_cuentas():
 
     filas_tabla = ""
     for user in lista_usuarios:
+        username_raw = user[0]
         correo_rec = user[1] if user[1] else '<span style="color: #ecc94b;">⚠️ Sin correo asignado</span>'
-        mote_txt = user[2] if user[2] else user[0]
+        mote_txt = user[2] if user[2] else username_raw
         estado_txt = user[4] if len(user) > 4 and user[4] else "activa"
         badge_estado = (
             "<span style='color:#fbbf24;font-size:12px;'> • ⏳ Temporal</span>"
@@ -729,36 +748,79 @@ def panel_cuentas():
             f'<img src="{user[3]}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">'
             if user[3] else '👤 '
         )
+        btn_extra = (
+            f"<button class='btn-acc btn-act' onclick=\"accionCuenta('{username_raw}', 'activar')\">Reactivar</button>"
+            if estado_txt == "eliminada_temporal"
+            else f"<button class='btn-acc btn-temp' onclick=\"accionCuenta('{username_raw}', 'temporal')\">Desactivar</button>"
+        )
         filas_tabla += (
             f"<tr><td>{avatar_html}<strong>{mote_txt}</strong> "
-            f"<small style='color:#9ca3af;'>({user[0]}@diamantaccount.com)</small>{badge_estado}</td>"
-            f"<td>📧 {correo_rec}</td></tr>"
+            f"<small style='color:#9ca3af;'>({username_raw}@diamantaccount.com)</small>{badge_estado}</td>"
+            f"<td>📧 {correo_rec}</td>"
+            f"<td style='white-space:nowrap;'>{btn_extra} "
+            f"<button class='btn-acc btn-perm' onclick=\"accionCuenta('{username_raw}', 'permanente')\">Eliminar</button></td></tr>"
         )
 
     return f'''
     <!DOCTYPE html>
     <html>
     <head>
+        <meta charset="UTF-8">
         <title>Diamant OS - Panel de Usuarios</title>
         <style>
-            body {{ font-family: 'Segoe UI', sans-serif; background: #121824; color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }}
-            .container {{ background: #1a2333; padding: 35px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 580px; border: 1px solid #2d3d5a; }}
+            body {{ font-family: 'Segoe UI', sans-serif; background: #121824; color: #f3f4f6; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }}
+            .container {{ background: #1a2333; padding: 35px; border-radius: 16px; box-shadow: 0 10px 25px rgba(0,0,0,0.3); width: 760px; max-width: 100%; border: 1px solid #2d3d5a; }}
             h2 {{ color: #3b82f6; margin-top: 0; text-align: center; font-size: 24px; }}
-            table {{ width: 100%; border-collapse: collapse; margin-top: 20px; }}
-            th, td {{ padding: 14px; border-bottom: 1px solid #2d3d5a; text-align: left; }}
+            .admin-bar {{ display: flex; gap: 10px; margin-top: 16px; }}
+            .admin-bar input {{ flex: 1; padding: 10px 12px; border-radius: 8px; border: 1px solid #2d3d5a; background: #121824; color: #f3f4f6; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 18px; }}
+            th, td {{ padding: 12px; border-bottom: 1px solid #2d3d5a; text-align: left; font-size: 14px; }}
             th {{ background: #233047; color: #9ca3af; }}
+            .btn-acc {{ border: none; padding: 7px 11px; border-radius: 7px; font-weight: bold; cursor: pointer; font-size: 12px; }}
+            .btn-temp {{ background: #d97706; color: white; }}
+            .btn-act {{ background: #10b981; color: #0b111e; }}
+            .btn-perm {{ background: #dc2626; color: white; }}
             .btn-volver {{ display: block; text-align: center; padding: 12px; margin-top: 25px; background: #3b82f6; color: white; text-decoration: none; font-weight: bold; border-radius: 8px; }}
         </style>
     </head>
     <body>
         <div class="container">
             <h2>👥 Diamant Accounts Activos <span style="background:#2563eb; padding:3px 8px; border-radius:20px; font-size:12px;">{len(lista_usuarios)}</span></h2>
+            <div class="admin-bar">
+                <input type="password" id="adminKeyInput" placeholder="Clave de desarrollador / admin para gestionar cuentas...">
+            </div>
             <table>
-                <thead><tr><th>Mote / Identidad Kernel</th><th>Correo de Respaldo</th></tr></thead>
-                <tbody>{filas_tabla if filas_tabla else '<tr><td colspan="2" style="text-align:center;">No hay cuentas aún.</td></tr>'}</tbody>
+                <thead><tr><th>Mote / Identidad Kernel</th><th>Correo de Respaldo</th><th>Acción</th></tr></thead>
+                <tbody>{filas_tabla if filas_tabla else '<tr><td colspan="3" style="text-align:center;">No hay cuentas aún.</td></tr>'}</tbody>
             </table>
             <a href="/" class="btn-volver">Volver a Diamant Store</a>
         </div>
+        <script>
+            async function accionCuenta(cuenta, tipo) {{
+                const adminKey = document.getElementById('adminKeyInput').value;
+                if (!adminKey) {{
+                    alert('Ingresa la clave de desarrollador/admin arriba primero.');
+                    return;
+                }}
+                const msg = tipo === 'permanente'
+                    ? `¿Eliminar PERMANENTEMENTE la cuenta "${{cuenta}}"?`
+                    : tipo === 'temporal'
+                        ? `¿Desactivar TEMPORALMENTE la cuenta "${{cuenta}}"?`
+                        : `¿Reactivar la cuenta "${{cuenta}}"?`;
+                if (!confirm(msg)) return;
+
+                const resp = await fetch('/api/diamant_account/estado_cuenta', {{
+                    method: 'POST',
+                    headers: {{ 'Content-Type': 'application/json' }},
+                    body: JSON.stringify({{ cuenta, tipo, admin_key: adminKey }})
+                }});
+                const data = await resp.json();
+                alert(data.message || 'Listo');
+                if (resp.ok && data.ok) {{
+                    location.reload();
+                }}
+            }}
+        </script>
     </body>
     </html>
     '''
