@@ -66,7 +66,6 @@ def inicializar_base_datos():
         conexion = conectar_db()
         cursor = conexion.cursor()
 
-        # Tabla aplicaciones con soporte para página web externa
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS aplicaciones (
                 id SERIAL PRIMARY KEY,
@@ -83,7 +82,6 @@ def inicializar_base_datos():
         ''')
         cursor.execute('ALTER TABLE aplicaciones ADD COLUMN IF NOT EXISTS pagina_web TEXT')
 
-        # Tabla usuarios para Diamant Account
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS usuarios (
                 username TEXT PRIMARY KEY,
@@ -98,7 +96,6 @@ def inicializar_base_datos():
         cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS avatar_url TEXT')
         cursor.execute("ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS estado_cuenta TEXT DEFAULT 'activa'")
 
-        # Tabla control de actualizaciones OTA
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS ota_version (
                 id INTEGER PRIMARY KEY,
@@ -114,7 +111,6 @@ def inicializar_base_datos():
                 VALUES (1, '1.0.0 bf3', '')
             ''')
 
-        # Tabla historial para evitar reenviar promos repetidas en el mismo ciclo
         cursor.execute('''
             CREATE TABLE IF NOT EXISTS historial_promos (
                 id SERIAL PRIMARY KEY,
@@ -155,7 +151,7 @@ def enviar_correo_smtp(destinatario, codigo_token):
         msg['To'] = destinatario
 
         context = ssl.create_default_context()
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=20) as server:
             server.starttls(context=context)
             server.login(SMTP_USER, SMTP_PASS)
             server.send_message(msg)
@@ -166,7 +162,7 @@ def enviar_correo_smtp(destinatario, codigo_token):
 
 
 # =====================================================================
-# 📣 CARRUSEL PROMOCIONAL AUTOMÁTICO Y CAMPAÑAS SMTP
+# 📣 CARRUSEL PROMOCIONAL ADAPTATIVO Y CAMPAÑAS SMTP
 # =====================================================================
 
 def obtener_temporada_actual(fecha=None):
@@ -178,49 +174,78 @@ def obtener_temporada_actual(fecha=None):
     return "Normal"
 
 
+def clasificar_objeto_app(app_item):
+    """Genera etiqueta, enfoque y texto adaptado según el tipo de objeto o categoría."""
+    cat = (app_item.get("categoria") or "").strip().lower()
+    nombre = (app_item.get("nombre") or "Aplicación").strip()
+    version = app_item.get("version") or "1.0"
+    autor = app_item.get("autor") or "Comunidad Diamant"
+    desc = (app_item.get("descripcion") or "").strip()
+
+    nombre_low = nombre.lower()
+    if "juego" in cat or any(k in nombre_low for k in ["game", "rat", "football", "wars", "quest", "arcade"]):
+        etiqueta = "🎮 MÓDULO LÚDICO"
+        prefijo = f"v{version} • Listo para jugar"
+        cuerpo = desc or f"Entretenimiento y partida rápida por @{autor}."
+        color = "#a855f7"
+    elif "sistema" in cat or "kernel" in cat or any(k in nombre_low for k in ["ui", "os", "shell", "driver", "ota", "kernel"]):
+        etiqueta = "⚙️ NÚCLEO & SISTEMA"
+        prefijo = f"Build v{version} • Extensión del entorno"
+        cuerpo = desc or f"Componente de sistema desarrollado por @{autor}."
+        color = "#00d2ff"
+    elif "herramient" in cat or any(k in nombre_low for k in ["calc", "nota", "bridge", "proxy", "tool", "convert"]):
+        etiqueta = "🧮 UTILIDAD RÁPIDA"
+        prefijo = f"v{version} • Productividad & flujo"
+        cuerpo = desc or f"Herramienta práctica creada por @{autor}."
+        color = "#00e676"
+    else:
+        etiqueta = f"📦 {(app_item.get('categoria') or 'PAQUETE').upper()}"
+        prefijo = f"v{version} • @{autor}"
+        cuerpo = desc or f"Módulo disponible en Diamant Cloud por @{autor}."
+        color = "#0a6ef2"
+
+    resumen = f"{prefijo} — {cuerpo}" if cuerpo not in prefijo else cuerpo
+    return {
+        "etiqueta": etiqueta,
+        "titulo": nombre,
+        "subtitulo": resumen[:135],
+        "app": nombre,
+        "color": color
+    }
+
+
 def generar_carrusel_automatico(apps_lista):
     temporada = obtener_temporada_actual()
     slides = []
+    primera_app = apps_lista[0]["nombre"] if apps_lista else ""
 
     if temporada == "Navidad":
         slides.append({
-            "etiqueta": "ESPECIAL NAVIDAD",
-            "titulo": "Edición Festiva Diamant Store",
-            "subtitulo": "Descubre novedades, utilidades y apps de temporada listas para instalar.",
-            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
-            "color": "#1c8a4e"
+            "etiqueta": "🎄 EDICIÓN NAVIDAD",
+            "titulo": "Especial Festivo Diamant Store",
+            "subtitulo": "Módulos, juegos y herramientas destacadas para acompañar las fiestas en Diamant OS.",
+            "app": primera_app,
+            "color": "#00e676"
         })
     elif temporada == "FinDeAno":
         slides.append({
-            "etiqueta": "CIERRE DE AÑO",
-            "titulo": "Listo para el Nuevo Ciclo",
-            "subtitulo": "Explora las apps más recientes y prepara tu entorno para el próximo año.",
-            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
-            "color": "#2563eb"
+            "etiqueta": "🎆 CIERRE DE CICLO",
+            "titulo": "Resumen & Últimos Lanzamientos",
+            "subtitulo": "Revisa los paquetes más recientes y deja tu entorno listo para el nuevo año.",
+            "app": primera_app,
+            "color": "#a855f7"
         })
     else:
         slides.append({
-            "etiqueta": "DESTACADO",
-            "titulo": "Novedades en Diamant Cloud",
-            "subtitulo": "Nuevas herramientas y módulos compilables directamente en Diamant UI.",
-            "app": apps_lista[0]["nombre"] if apps_lista else "Diamant Store",
-            "color": "#0a6ef2"
+            "etiqueta": "⚡ DIAMANT CLOUD",
+            "titulo": "Novedades en Producción Real",
+            "subtitulo": "Paquetes binarios, utilidades y módulos compilables directo en el ecosistema.",
+            "app": primera_app,
+            "color": "#00d2ff"
         })
 
     for app_item in (apps_lista or [])[:4]:
-        nombre_app = app_item.get("nombre", "Aplicación")
-        cat_app = (app_item.get("categoria") or "APP").upper()
-        desc_app = (app_item.get("descripcion") or "").strip()
-        if not desc_app:
-            desc_app = f"Versión {app_item.get('version', '1.0')} por {app_item.get('autor', 'Comunidad Diamant')}."
-
-        slides.append({
-            "etiqueta": cat_app,
-            "titulo": nombre_app,
-            "subtitulo": desc_app[:110],
-            "app": nombre_app,
-            "color": "#182236"
-        })
+        slides.append(clasificar_objeto_app(app_item))
 
     return slides
 
@@ -244,7 +269,7 @@ def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_p
         msg.set_content(cuerpo_texto)
 
         context = ssl.create_default_context()
-        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT) as server:
+        with smtplib.SMTP(SMTP_SERVER, SMTP_PORT, timeout=20) as server:
             server.starttls(context=context)
             server.login(SMTP_USER, SMTP_PASS)
             server.send_message(msg)
@@ -257,6 +282,8 @@ def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_p
 def ejecutar_campana_promocional(forzar=False):
     if not DATABASE_URL:
         return {"ok": False, "error": "DATABASE_URL no configurada"}
+    if not SMTP_PASS:
+        return {"ok": False, "error": "SMTP_PASS no está configurada en Render."}
 
     temporada = obtener_temporada_actual()
     clave_ciclo = f"{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
@@ -280,7 +307,7 @@ def ejecutar_campana_promocional(forzar=False):
             if cursor.fetchone():
                 cursor.close()
                 conexion.close()
-                return {"ok": True, "enviados": 0, "motivo": "Ya enviada hoy para esta temporada"}
+                return {"ok": True, "enviados": 0, "total_elegibles": 0, "temporada": temporada, "motivo": "Ya enviada hoy para esta temporada"}
 
         cursor.execute("SELECT nombre, version, categoria FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
         apps_recientes = [dict(r) for r in cursor.fetchall()]
@@ -327,7 +354,12 @@ def ejecutar_campana_promocional(forzar=False):
         conexion.commit()
         cursor.close()
         conexion.close()
-        return {"ok": True, "enviados": enviados, "temporada": temporada}
+        return {
+            "ok": True,
+            "enviados": enviados,
+            "total_elegibles": len(cuentas),
+            "temporada": temporada
+        }
     except Exception as e:
         print(f"❌ Error en campaña promocional: {e}")
         return {"ok": False, "error": str(e)}
@@ -381,7 +413,8 @@ def api_enviar_promo():
     resultado = ejecutar_campana_promocional(forzar=forzar)
     status_code = 200 if resultado.get("ok") else 500
     return jsonify(resultado), status_code
-    
+
+
 @app.route('/panel_promos', methods=['GET'])
 def panel_promos():
     cuentas_lista = []
@@ -429,6 +462,13 @@ def panel_promos():
     aviso_error = (
         f"<div style='background:rgba(255,42,85,0.14);border:1px solid rgba(255,42,85,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#ff9bb0;font-size:13px;'>Error DB: {error_db}</div>"
         if error_db else ""
+    )
+
+    smtp_ok = bool(SMTP_PASS)
+    aviso_smtp = (
+        ""
+        if smtp_ok else
+        "<div style='background:rgba(255,159,28,0.14);border:1px solid rgba(255,159,28,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#fcd34d;font-size:13px;'>⚠️ <strong>SMTP_PASS</strong> no está detectada en este entorno. Configúrala en Render antes de disparar campañas.</div>"
     )
 
     return f'''
@@ -579,7 +619,7 @@ def panel_promos():
             }}
             .barra-fill {{
                 height: 100%;
-                width: 15%;
+                width: 12%;
                 background: linear-gradient(90deg, #0a6ef2, #00d2ff, #00e676);
                 border-radius: 999px;
                 transition: width 0.35s ease;
@@ -616,9 +656,13 @@ def panel_promos():
                 letter-spacing: 0.7px;
             }}
             tr:last-child td {{ border-bottom: none; }}
-            .volver {{
-                display: inline-block;
+            .nav-links {{
+                display: flex;
+                gap: 18px;
                 margin-top: 22px;
+                flex-wrap: wrap;
+            }}
+            .volver {{
                 color: #00d2ff;
                 text-decoration: none;
                 font-weight: 700;
@@ -633,11 +677,13 @@ def panel_promos():
                 <div class="stats">
                     <span class="stat-pill">Cuentas: {total_cuentas}</span>
                     <span class="stat-pill" style="color:#00e676;">Listas SMTP: {listas_count}</span>
+                    <span class="stat-pill" style="color:{'#00e676' if smtp_ok else '#ff9f1c'};">SMTP: {'ACTIVO' if smtp_ok else 'SIN CLAVE'}</span>
                 </div>
             </div>
             <h1>Panel de Correos Promocionales</h1>
             <p class="sub">Dispara campañas de prueba y monitorea el progreso SMTP en vivo.</p>
             {aviso_error}
+            {aviso_smtp}
 
             <div class="btn-wrap">
                 <div class="row">
@@ -647,7 +693,7 @@ def panel_promos():
                 <div id="progresoBox" class="progreso-box">
                     <div class="progreso-meta">
                         <span id="progresoTexto">Preparando envío...</span>
-                        <span id="progresoTiempo" class="progreso-tiempo">0.0s</span>
+                        <span id="progresoTiempo" class="progreso-tiempo">0.0s • 12%</span>
                     </div>
                     <div class="barra-track">
                         <div id="barraFill" class="barra-fill"></div>
@@ -668,7 +714,10 @@ def panel_promos():
                 <tbody>{filas_html}</tbody>
             </table>
 
-            <a href="/" class="volver">← Volver a Diamant Store</a>
+            <div class="nav-links">
+                <a href="/" class="volver">← Volver a Diamant Store</a>
+                <a href="/panel_update" class="volver" style="color:#a855f7;">🚀 Ir al Panel OTA</a>
+            </div>
         </div>
 
         <script>
@@ -687,19 +736,20 @@ def panel_promos():
                 box.style.display = 'none';
 
                 progresoBox.style.display = 'block';
-                let ancho = 15;
+                let ancho = 12;
                 barraFill.style.width = ancho + '%';
                 progresoTexto.textContent = 'Conectando con Diamant Cloud...';
+                progresoTiempo.textContent = `0.0s • ${{ancho}}%`;
 
                 const inicio = performance.now();
                 const crono = setInterval(() => {{
                     const segs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    progresoTiempo.textContent = segs + 's';
-
                     if (ancho < 88) {{
                         ancho += (ancho < 50) ? 7 : 2.5;
-                        barraFill.style.width = Math.min(ancho, 88) + '%';
                     }}
+                    const pct = Math.min(Math.round(ancho), 88);
+                    barraFill.style.width = pct + '%';
+                    progresoTiempo.textContent = `${{segs}}s • ${{pct}}%`;
 
                     if (segs >= 2 && segs < 6) {{
                         progresoTexto.textContent = 'Enviando correos por Gmail SMTP...';
@@ -720,8 +770,8 @@ def panel_promos():
 
                     clearInterval(crono);
                     const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    progresoTiempo.textContent = totalSegs + 's';
                     barraFill.style.width = '100%';
+                    progresoTiempo.textContent = `${{totalSegs}}s • 100%`;
                     progresoTexto.textContent = 'Envío finalizado';
 
                     box.style.display = 'block';
@@ -729,7 +779,8 @@ def panel_promos():
                         box.style.background = 'rgba(0, 230, 118, 0.14)';
                         box.style.border = '1px solid rgba(0, 230, 118, 0.4)';
                         box.style.color = '#7ef9c0';
-                        box.textContent = `Listo en ${{totalSegs}}s -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}`;
+                        const elegibles = (data.total_elegibles !== undefined) ? ` de ${{data.total_elegibles}} elegibles` : '';
+                        box.textContent = `Listo en ${{totalSegs}}s -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}${{elegibles}}`;
                     }} else {{
                         box.style.background = 'rgba(255, 42, 85, 0.14)';
                         box.style.border = '1px solid rgba(255, 42, 85, 0.4)';
@@ -739,8 +790,8 @@ def panel_promos():
                 }} catch (err) {{
                     clearInterval(crono);
                     const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    progresoTiempo.textContent = totalSegs + 's';
                     barraFill.style.width = '100%';
+                    progresoTiempo.textContent = `${{totalSegs}}s • 100%`;
                     progresoTexto.textContent = 'Error de conexión';
 
                     box.style.display = 'block';
@@ -758,7 +809,7 @@ def panel_promos():
     </body>
     </html>
     '''
-    '''
+
 
 # =====================================================================
 # 🤖 BICONECTOR CLOUD: DIAMANT ASSISTANT v1.0.0
@@ -887,8 +938,6 @@ def descargar_update_ota():
 
         if len(partes_urls) == 1:
             url_zip = partes_urls[0]
-            if "[diamant-cloud.onrender.com/update.zip](https://diamant-cloud.onrender.com/update.zip)" in url_zip:
-                return jsonify({"error": "El archivo de actualización no está configurado."}), 404
             resp = requests.get(url_zip, timeout=45)
             if resp.status_code == 200 and resp.content:
                 return Response(
@@ -1434,112 +1483,328 @@ def panel_cuentas():
 
 @app.route('/panel_update', methods=['GET'])
 def panel_update():
-    return '''
+    version_actual = "1.0.0"
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute('SELECT version FROM ota_version WHERE id = 1')
+        fila = cursor.fetchone()
+        if fila and fila[0]:
+            version_actual = fila[0]
+        cursor.close()
+        conexion.close()
+    except Exception:
+        pass
+
+    return f'''
     <!DOCTYPE html>
-    <html>
+    <html lang="es">
     <head>
         <meta charset="UTF-8">
-        <title>Diamant OS - Panel de Actualizaciones OTA</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Panel OTA // Diamant OS Core</title>
         <style>
-            body { font-family: 'Segoe UI', sans-serif; background: #f4f5f7; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
-            .card { background: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 15px rgba(0,0,0,0.1); width: 420px; }
-            h2 { color: #4285F4; text-align: center; margin-top: 0; }
-            label { font-weight: 600; font-size: 14px; color: #333; }
-            input, button { width: 100%; padding: 11px; margin: 6px 0 15px 0; border-radius: 8px; border: 1px solid #ccc; box-sizing: border-box; }
-            button { background: #4285F4; color: white; font-weight: bold; cursor: pointer; border: none; font-size: 15px; }
-            button:hover { background: #3367d6; }
-            button:disabled { background: #9abaf5; cursor: not-allowed; }
-            #estado { font-size: 13px; color: #333; background: #eef3fc; padding: 10px; border-radius: 8px; display: none; white-space: pre-line; }
+            * {{ box-sizing: border-box; }}
+            body {{
+                font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+                background-color: #07080c;
+                background-image:
+                    radial-gradient(circle at 18% 12%, rgba(255, 159, 28, 0.10), transparent 36%),
+                    radial-gradient(circle at 85% 15%, rgba(0, 210, 255, 0.08), transparent 40%);
+                color: #f4f7fb;
+                margin: 0;
+                padding: 32px 18px 56px 18px;
+                display: flex;
+                justify-content: center;
+                align-items: center;
+                min-height: 100vh;
+            }}
+            .card {{
+                background: #131620;
+                border: 1px solid #222738;
+                border-radius: 24px;
+                padding: 30px;
+                width: 100%;
+                max-width: 540px;
+                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+            }}
+            .top-row {{
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                flex-wrap: wrap;
+                margin-bottom: 14px;
+            }}
+            .chip {{
+                font-size: 11px;
+                font-weight: 900;
+                letter-spacing: 0.9px;
+                text-transform: uppercase;
+                color: #07080c;
+                background: linear-gradient(90deg, #ff9f1c, #00d2ff);
+                padding: 4px 10px;
+                border-radius: 7px;
+            }}
+            .ver-pill {{
+                font-family: 'Consolas', monospace;
+                font-size: 12px;
+                font-weight: 700;
+                color: #fcd34d;
+                background: rgba(255, 159, 28, 0.12);
+                border: 1px solid rgba(255, 159, 28, 0.3);
+                padding: 4px 10px;
+                border-radius: 999px;
+            }}
+            h2 {{
+                margin: 0 0 6px 0;
+                font-size: 24px;
+                font-weight: 900;
+                background: linear-gradient(90deg, #ffffff, #ff9f1c);
+                -webkit-background-clip: text;
+                -webkit-text-fill-color: transparent;
+            }}
+            p.sub {{
+                margin: 0 0 22px 0;
+                color: #7f889c;
+                font-size: 13.5px;
+            }}
+            label {{
+                display: block;
+                font-size: 11px;
+                font-weight: 800;
+                text-transform: uppercase;
+                letter-spacing: 0.8px;
+                color: #9aa3b8;
+                margin-bottom: 6px;
+            }}
+            input {{
+                width: 100%;
+                padding: 12px 14px;
+                margin-bottom: 16px;
+                border-radius: 12px;
+                border: 1px solid #222738;
+                background: #1b1f2d;
+                color: #ffffff;
+                font-size: 14px;
+            }}
+            input:focus {{
+                outline: none;
+                border-color: #00d2ff;
+                box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
+            }}
+            button {{
+                width: 100%;
+                padding: 13px;
+                border-radius: 12px;
+                border: none;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
+                color: #ffffff;
+                font-weight: 800;
+                font-size: 14.5px;
+                cursor: pointer;
+                box-shadow: 0 6px 18px rgba(0, 210, 255, 0.25);
+            }}
+            button:disabled {{
+                opacity: 0.6;
+                cursor: not-allowed;
+            }}
+            .ota-progress-box {{
+                display: none;
+                margin-top: 18px;
+                background: #0e1017;
+                border: 1px solid #262d42;
+                border-radius: 14px;
+                padding: 14px;
+            }}
+            .ota-meta {{
+                display: flex;
+                justify-content: space-between;
+                font-size: 13px;
+                color: #cbd5e1;
+                margin-bottom: 8px;
+                gap: 10px;
+            }}
+            .ota-timer {{
+                font-family: 'Consolas', monospace;
+                color: #ff9f1c;
+                font-weight: 700;
+            }}
+            .ota-track {{
+                width: 100%;
+                height: 10px;
+                background: #1b1f2d;
+                border-radius: 999px;
+                overflow: hidden;
+            }}
+            .ota-fill {{
+                height: 100%;
+                width: 0%;
+                background: linear-gradient(90deg, #ff9f1c, #00d2ff, #00e676);
+                border-radius: 999px;
+                transition: width 0.25s ease;
+            }}
+            #estado {{
+                margin-top: 10px;
+                font-size: 13px;
+                color: #cbd5e1;
+                white-space: pre-line;
+                line-height: 1.5;
+            }}
+            .links {{
+                display: flex;
+                justify-content: space-between;
+                margin-top: 20px;
+                font-size: 13.5px;
+            }}
+            .links a {{
+                color: #00d2ff;
+                text-decoration: none;
+                font-weight: 700;
+            }}
         </style>
     </head>
     <body>
         <div class="card">
-            <h2>🚀 Lanzar Update OTA Automática</h2>
-            <form id="formUpdate">
-                <label>Nueva Versión (ej: 1.0.0 bf10):</label>
-                <input type="text" id="nueva_version" placeholder="1.0.0 bf10" required>
+            <div class="top-row">
+                <span class="chip">OTA Dispatcher // OS Core</span>
+                <span class="ver-pill">Actual: {version_actual}</span>
+            </div>
+            <h2>Lanzar Update OTA Automática</h2>
+            <p class="sub">Fragmenta el paquete .zip en bloques seguros, súbelo a la nube y actualiza la versión.</p>
 
-                <label>Archivo de Actualización (.zip):</label>
+            <form id="formUpdate">
+                <label>Nueva Versión</label>
+                <input type="text" id="nueva_version" placeholder="Ej: 1.0.0 bf10" required>
+
+                <label>Archivo de Actualización (.zip)</label>
                 <input type="file" id="archivo_zip" accept=".zip" required>
 
-                <label>Clave de Desarrollador:</label>
+                <label>Clave de Desarrollador</label>
                 <input type="password" id="admin_key" placeholder="Contraseña de admin" required>
 
-                <button type="submit" id="btnSubir">Dividir y Publicar OTA</button>
+                <button type="submit" id="btnSubir">🚀 Dividir y Publicar OTA</button>
             </form>
-            <div id="estado"></div>
+
+            <div id="otaProgressBox" class="ota-progress-box">
+                <div class="ota-meta">
+                    <span id="otaStatusLabel">Preparando paquete...</span>
+                    <span id="otaTimerLabel" class="ota-timer">0.0s • 0%</span>
+                </div>
+                <div class="ota-track">
+                    <div id="otaProgressFill" class="ota-fill"></div>
+                </div>
+                <div id="estado"></div>
+            </div>
+
+            <div class="links">
+                <a href="/">← Volver a la Tienda</a>
+                <a href="/panel_promos" style="color:#a855f7;">📣 Panel Promos</a>
+            </div>
         </div>
 
         <script>
             const TAMANO_PARTE = 8 * 1024 * 1024;
 
-            document.getElementById("formUpdate").addEventListener("submit", async (e) => {
+            document.getElementById("formUpdate").addEventListener("submit", async (e) => {{
                 e.preventDefault();
 
                 const version = document.getElementById("nueva_version").value.trim();
                 const archivo = document.getElementById("archivo_zip").files[0];
                 const adminKey = document.getElementById("admin_key").value;
                 const btn = document.getElementById("btnSubir");
+                const box = document.getElementById("otaProgressBox");
                 const estado = document.getElementById("estado");
+                const label = document.getElementById("otaStatusLabel");
+                const timerEl = document.getElementById("otaTimerLabel");
+                const fill = document.getElementById("otaProgressFill");
 
                 if (!archivo) return;
 
                 const totalPartes = Math.ceil(archivo.size / TAMANO_PARTE);
                 const urlsSubidas = [];
+                const mbTotal = (archivo.size / (1024 * 1024)).toFixed(2);
 
                 btn.disabled = true;
-                estado.style.display = "block";
-                estado.textContent = `Archivo detectado: ${(archivo.size / (1024 * 1024)).toFixed(2)} MB -> ${totalPartes} parte(s).`;
+                box.style.display = "block";
+                fill.style.width = "5%";
+                label.textContent = "Fragmentando paquete OTA...";
+                estado.textContent = `Paquete: ${{mbTotal}} MB • ${{totalPartes}} parte(s)`;
 
-                try {
-                    for (let i = 0; i < totalPartes; i++) {
-                        const inicio = i * TAMANO_PARTE;
-                        const fin = Math.min(inicio + TAMANO_PARTE, archivo.size);
-                        const trozo = archivo.slice(inicio, fin);
+                const inicio = performance.now();
+                const reloj = setInterval(() => {{
+                    const segs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    const pctActual = parseFloat(fill.style.width) || 0;
+                    timerEl.textContent = `${{segs}}s • ${{Math.round(pctActual)}}%`;
+                }}, 200);
 
-                        estado.textContent = `Subiendo parte ${i + 1} de ${totalPartes}...`;
+                try {{
+                    for (let i = 0; i < totalPartes; i++) {{
+                        const desde = i * TAMANO_PARTE;
+                        const hasta = Math.min(desde + TAMANO_PARTE, archivo.size);
+                        const trozo = archivo.slice(desde, hasta);
+
+                        label.textContent = `Subiendo parte ${{i + 1}} de ${{totalPartes}}...`;
+                        estado.textContent = `Enviando bloque #${{i + 1}} a Cloudinary (${{mbTotal}} MB total)`;
 
                         const formData = new FormData();
                         formData.append("admin_key", adminKey);
                         formData.append("indice", String(i + 1));
-                        formData.append("parte", trozo, `${archivo.name}.part${i + 1}`);
+                        formData.append("parte", trozo, `${{archivo.name}}.part${{i + 1}}`);
 
-                        const resp = await fetch("/subir_parte_ota", {
+                        const resp = await fetch("/subir_parte_ota", {{
                             method: "POST",
                             body: formData
-                        });
+                        }});
                         const data = await resp.json();
 
-                        if (!resp.ok || !data.ok) {
-                            throw new Error(data.error || `Error en parte ${i + 1}`);
-                        }
+                        if (!resp.ok || !data.ok) {{
+                            throw new Error(data.error || `Error en parte ${{i + 1}}`);
+                        }}
                         urlsSubidas.push(data.url);
-                    }
 
-                    estado.textContent = "Todas las partes listas. Enviando petición final...";
+                        const pctParte = Math.round(((i + 1) / totalPartes) * 88);
+                        fill.style.width = pctParte + "%";
+                    }}
 
-                    const finResp = await fetch("/finalizar_update_ota", {
+                    label.textContent = "Registrando versión en base de datos...";
+                    estado.textContent = "Actualizando ota_version con las partes publicadas...";
+                    fill.style.width = "95%";
+
+                    const finResp = await fetch("/finalizar_update_ota", {{
                         method: "POST",
-                        headers: { "Content-Type": "application/json" },
-                        body: JSON.stringify({
+                        headers: {{ "Content-Type": "application/json" }},
+                        body: JSON.stringify({{
                             nueva_version: version,
                             admin_key: adminKey,
                             urls: urlsSubidas
-                        })
-                    });
+                        }})
+                    }});
                     const finData = await finResp.json();
 
-                    if (!finResp.ok || !finData.ok) {
+                    if (!finResp.ok || !finData.ok) {{
                         throw new Error(finData.error || "Error al finalizar actualización.");
-                    }
+                    }}
 
-                    alert(`✨ ¡Diamant OS Actualizado (${totalPartes} parte(s))!\\n\\nNueva versión: ${version}`);
-                    window.location.href = "/";
-                } catch (err) {
-                    estado.textContent = `❌ Error: ${err.message}`;
+                    clearInterval(reloj);
+                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    fill.style.width = "100%";
+                    label.textContent = "¡OTA publicada con éxito!";
+                    timerEl.textContent = `${{totalSegs}}s • 100%`;
+                    estado.textContent = `Versión ${{version}} activa (${{totalPartes}} parte(s)). Redirigiendo...`;
+
+                    setTimeout(() => {{
+                        window.location.href = "/";
+                    }}, 900);
+                }} catch (err) {{
+                    clearInterval(reloj);
+                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
+                    label.textContent = "Falló el despliegue OTA";
+                    timerEl.textContent = `${{totalSegs}}s`;
+                    estado.textContent = `❌ Error: ${{err.message}}`;
                     btn.disabled = false;
-                }
-            });
+                }}
+            }});
         </script>
     </body>
     </html>
@@ -1795,7 +2060,7 @@ def subir_app():
                 contenido_respuesta = contenido_respuesta.split("```")[0].strip()
 
             resultado_revision = json.loads(contenido_respuesta)
-            if resultado_revision.get("valido") == False:
+            if resultado_revision.get("valido") is False:
                 error_formateado = resultado_revision.get("error_mensaje", "Error de sintaxis.").replace('"', '\\"').replace('\n', '\\n')
                 return f'''
                 <script>
@@ -1803,8 +2068,7 @@ def subir_app():
                     window.history.back();
                 </script>
                 '''
-            else:
-                pasa_la_ia = True
+            pasa_la_ia = True
         else:
             pasa_la_ia = True
     except Exception:
