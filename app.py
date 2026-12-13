@@ -28,11 +28,15 @@ OPENROUTER_API_KEY = os.environ.get("DIAMANTKEY", "sk-or-v1-017485dc2cd8443d0803
 # 🔒 CONTRASEÑA ADMINISTRADOR PARA MANDAR LA UPDATE Y GESTIONAR CUENTAS DESDE LA WEB
 ADMIN_PASSWORD_UPDATE = os.environ.get("ADMIN_PASSWORD_UPDATE", "diamant_admin_os_2026")
 
-# 📧 CONFIGURACIÓN SMTP (Gmail App Password)
+# 📧 CONFIGURACIÓN BREVO API (HTTPS) + RESPALDO SMTP
+BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
+BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "").strip()
 SMTP_SERVER = "smtp.gmail.com"
 SMTP_PORT = 587
-SMTP_USER = os.environ.get("SMTP_USER", "diamant.company1936@gmail.com")
-SMTP_PASS = os.environ.get("SMTP_PASS", "")
+SMTP_USER = os.environ.get("SMTP_USER", "diamant.company1936@gmail.com").strip()
+SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
+BREVO_SENDER_EMAIL = (os.environ.get("BREVO_SENDER_EMAIL") or SMTP_USER or "").strip()
+BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "Diamant Store").strip()
 
 # 🌟 CONFIGURACIÓN DE CLOUDINARY
 cloudinary.config(
@@ -45,6 +49,65 @@ cloudinary.config(
 # Diccionario en memoria para códigos 2FA temporales
 codigos_2fa_temporales = {}
 _hilo_promos_iniciado = False
+
+
+def _obtener_brevo_config():
+    api_key = (os.environ.get("BREVO_API_KEY") or BREVO_API_KEY or "").strip()
+    sender_email = (os.environ.get("BREVO_SENDER_EMAIL") or BREVO_SENDER_EMAIL or os.environ.get("SMTP_USER") or SMTP_USER or "").strip()
+    sender_name = (os.environ.get("BREVO_SENDER_NAME") or BREVO_SENDER_NAME or "Diamant Store").strip()
+    return api_key, sender_email, sender_name
+
+
+def _enviar_via_brevo_api(destinatario, asunto, texto_plano, cuerpo_html=None, nombre_remitente=None, sesion_http=None):
+    api_key, sender_email, sender_name = _obtener_brevo_config()
+    remitente_nombre = (nombre_remitente or sender_name or "Diamant Store").strip()
+
+    if not api_key:
+        return False, "BREVO_API_KEY no configurada"
+    if not sender_email:
+        return False, "BREVO_SENDER_EMAIL no configurado"
+    if not destinatario:
+        return False, "Destinatario faltante"
+
+    payload = {
+        "sender": {
+            "name": remitente_nombre,
+            "email": sender_email,
+        },
+        "to": [
+            {"email": destinatario}
+        ],
+        "subject": asunto,
+        "textContent": texto_plano,
+    }
+    if cuerpo_html:
+        payload["htmlContent"] = cuerpo_html
+
+    headers = {
+        "accept": "application/json",
+        "api-key": api_key,
+        "content-type": "application/json",
+    }
+
+    try:
+        cliente = sesion_http if sesion_http is not None else requests
+        resp = cliente.post(
+            BREVO_API_URL,
+            json=payload,
+            headers=headers,
+            timeout=15,
+        )
+        if 200 <= resp.status_code < 300:
+            return True, ""
+
+        detalle_api = (resp.text or "").strip()
+        detalle = f"HTTP {resp.status_code}: {detalle_api[:220]}"
+        print(f"❌ Error Brevo enviando a {destinatario}: {detalle}")
+        return False, detalle
+    except Exception as e:
+        detalle = f"{type(e).__name__}: {e}"
+        print(f"❌ Excepción Brevo enviando a {destinatario}: {detalle}")
+        return False, detalle
 
 
 def conectar_db(usar_dict=False):
@@ -137,16 +200,32 @@ def normalizar_username(cuenta_o_user):
 
 
 def enviar_correo_smtp(destinatario, codigo_token):
-    """Envía el token de verificación de 6 dígitos mediante Gmail SMTP"""
+    """Envía el token de verificación de 6 dígitos vía Brevo API (con respaldo SMTP si no hay API key)"""
+    cuerpo_2fa = (
+        f"Hola,\n\nTu código de verificación de seguridad para Diamant Account (@diamantaccount.com) es:\n\n"
+        f"{codigo_token}\n\nEste código expira en 120 segundos.\n\nAtentamente,\nDiamant OS Kernel Security"
+    )
+    asunto_2fa = "🔒 Código de Verificación - Diamant Account"
+
+    api_key, _, _ = _obtener_brevo_config()
+    if api_key:
+        ok_api, err_api = _enviar_via_brevo_api(
+            destinatario=destinatario,
+            asunto=asunto_2fa,
+            texto_plano=cuerpo_2fa,
+            nombre_remitente="Diamant OS Security"
+        )
+        if ok_api:
+            return True
+        print(f"⚠️ Falló envío 2FA por Brevo ({err_api}), intentando respaldo SMTP...")
+
     if not SMTP_PASS:
-        print("⚠️ Advertencia: SMTP_PASS no está configurado.")
+        print("⚠️ Advertencia: BREVO_API_KEY y SMTP_PASS no están configuradas.")
         return False
     try:
         msg = EmailMessage()
-        msg.set_content(
-            f"Hola,\n\nTu código de verificación de seguridad para Diamant Account (@diamantaccount.com) es:\n\n{codigo_token}\n\nEste código expira en 120 segundos.\n\nAtentamente,\nDiamant OS Kernel Security"
-        )
-        msg['Subject'] = "🔒 Código de Verificación - Diamant Account"
+        msg.set_content(cuerpo_2fa)
+        msg['Subject'] = asunto_2fa
         msg['From'] = SMTP_USER
         msg['To'] = destinatario
 
@@ -157,12 +236,12 @@ def enviar_correo_smtp(destinatario, codigo_token):
             server.send_message(msg)
         return True
     except Exception as e:
-        print(f"❌ Error enviando correo SMTP: {e}")
+        print(f"❌ Error enviando correo 2FA: {e}")
         return False
 
 
 # =====================================================================
-# 📣 CARRUSEL PROMOCIONAL ADAPTATIVO Y CAMPAÑAS SMTP
+# 📣 CARRUSEL PROMOCIONAL ADAPTATIVO Y CAMPAÑAS BREVO API
 # =====================================================================
 
 def obtener_temporada_actual(fecha=None):
@@ -249,12 +328,8 @@ def generar_carrusel_automatico(apps_lista):
 
     return slides
 
-def _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, temporada):
-    msg = EmailMessage()
-    msg["Subject"] = asunto
-    msg["From"] = f"Diamant Store <{SMTP_USER}>"
-    msg["To"] = destinatario
 
+def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada):
     texto_plano = (
         f"Hola,\n\n"
         f"{titulo_promo}\n"
@@ -262,7 +337,6 @@ def _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, 
         f"{mensaje_promo}\n\n"
         f"Visita Diamant Store: https://diamant-cloud.onrender.com/\n"
     )
-    msg.set_content(texto_plano)
 
     cuerpo_html = f"""
     <div style="font-family:Segoe UI,Arial,sans-serif;background:#0b0d14;color:#f4f7fb;padding:24px;border-radius:14px;max-width:560px;">
@@ -276,37 +350,27 @@ def _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, 
         </a>
     </div>
     """
-    msg.add_alternative(cuerpo_html, subtype="html")
-    return msg
+    return texto_plano, cuerpo_html
 
 
-def enviar_correo_promocional_smtp(destinatario, asunto, titulo_promo, mensaje_promo, temporada, servidor_existente=None):
-    if not SMTP_PASS or not destinatario:
-        return False, "SMTP_PASS vacío o destinatario faltante"
-
-    try:
-        msg = _construir_mensaje_promo(destinatario, asunto, titulo_promo, mensaje_promo, temporada)
-
-        if servidor_existente is not None:
-            servidor_existente.send_message(msg)
-            return True, ""
-
-        context = ssl.create_default_context()
-        with smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=12, context=context) as server:
-            server.login(SMTP_USER, SMTP_PASS.replace(" ", ""))
-            server.send_message(msg)
-        return True, ""
-    except Exception as e:
-        detalle = f"{type(e).__name__}: {e}"
-        print(f"❌ Error enviando correo promocional a {destinatario}: {detalle}")
-        return False, detalle
+def enviar_correo_promocional_brevo(destinatario, asunto, titulo_promo, mensaje_promo, temporada, sesion_http=None):
+    texto_plano, cuerpo_html = _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada)
+    return _enviar_via_brevo_api(
+        destinatario=destinatario,
+        asunto=asunto,
+        texto_plano=texto_plano,
+        cuerpo_html=cuerpo_html,
+        sesion_http=sesion_http,
+    )
 
 
 def ejecutar_campana_promocional(forzar=False):
     if not DATABASE_URL:
         return {"ok": False, "error": "DATABASE_URL no configurada"}
-    if not SMTP_PASS:
-        return {"ok": False, "error": "SMTP_PASS no está configurada en Render."}
+
+    api_key, _, _ = _obtener_brevo_config()
+    if not api_key:
+        return {"ok": False, "error": "BREVO_API_KEY no está configurada en Render."}
 
     temporada = obtener_temporada_actual()
     clave_ciclo = f"{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
@@ -368,26 +432,29 @@ def ejecutar_campana_promocional(forzar=False):
             titulo_promo = "Actualizaciones y apps destacadas en Diamant Store"
             mensaje_promo = f"Échales un vistazo a: {resumen_apps}."
 
-        destinos = [(cta.get("correo_recuperacion") or "").strip() for cta in cuentas if (cta.get("correo_recuperacion") or "").strip()]
+        destinos = [
+            (cta.get("correo_recuperacion") or "").strip()
+            for cta in cuentas
+            if (cta.get("correo_recuperacion") or "").strip()
+        ]
         enviados = 0
         ultimo_error = ""
 
         if destinos:
-            try:
-                context = ssl.create_default_context()
-                with smtplib.SMTP_SSL(SMTP_SERVER, 465, timeout=12, context=context) as server:
-                    server.login(SMTP_USER, SMTP_PASS.replace(" ", ""))
-                    for destino in destinos:
-                        ok_envio, err_envio = enviar_correo_promocional_smtp(
-                            destino, asunto, titulo_promo, mensaje_promo, temporada, servidor_existente=server
-                        )
-                        if ok_envio:
-                            enviados += 1
-                        elif not ultimo_error:
-                            ultimo_error = err_envio
-            except Exception as conn_err:
-                ultimo_error = f"{type(conn_err).__name__}: {conn_err}"
-                print(f"❌ Error de conexión SMTP en campaña: {ultimo_error}")
+            with requests.Session() as sesion_http:
+                for destino in destinos:
+                    ok_envio, err_envio = enviar_correo_promocional_brevo(
+                        destino,
+                        asunto,
+                        titulo_promo,
+                        mensaje_promo,
+                        temporada,
+                        sesion_http=sesion_http,
+                    )
+                    if ok_envio:
+                        enviados += 1
+                    elif not ultimo_error:
+                        ultimo_error = err_envio
 
         if not forzar:
             cursor.execute(
@@ -412,6 +479,7 @@ def ejecutar_campana_promocional(forzar=False):
     except Exception as e:
         print(f"❌ Error en campaña promocional: {e}")
         return {"ok": False, "error": str(e)}
+
 
 def iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600):
     global _hilo_promos_iniciado
@@ -512,11 +580,13 @@ def panel_promos():
         if error_db else ""
     )
 
-    smtp_ok = bool(SMTP_PASS)
-    aviso_smtp = (
+    api_key_act, _, _ = _obtener_brevo_config()
+    mailer_ok = bool(api_key_act or SMTP_PASS)
+    mailer_etiqueta = "BREVO API" if api_key_act else ("SMTP" if SMTP_PASS else "SIN CLAVE")
+    aviso_mailer = (
         ""
-        if smtp_ok else
-        "<div style='background:rgba(255,159,28,0.14);border:1px solid rgba(255,159,28,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#fcd34d;font-size:13px;'>⚠️ <strong>SMTP_PASS</strong> no está detectada en este entorno. Configúrala en Render antes de disparar campañas.</div>"
+        if mailer_ok else
+        "<div style='background:rgba(255,159,28,0.14);border:1px solid rgba(255,159,28,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#fcd34d;font-size:13px;'>⚠️ <strong>BREVO_API_KEY</strong> no está detectada en este entorno. Configúrala en Render antes de disparar campañas.</div>"
     )
 
     return f'''
@@ -724,14 +794,14 @@ def panel_promos():
                 <span class="chip">Diamant Mailer // OS Core</span>
                 <div class="stats">
                     <span class="stat-pill">Cuentas: {total_cuentas}</span>
-                    <span class="stat-pill" style="color:#00e676;">Listas SMTP: {listas_count}</span>
-                    <span class="stat-pill" style="color:{'#00e676' if smtp_ok else '#ff9f1c'};">SMTP: {'ACTIVO' if smtp_ok else 'SIN CLAVE'}</span>
+                    <span class="stat-pill" style="color:#00e676;">Listas envío: {listas_count}</span>
+                    <span class="stat-pill" style="color:{'#00e676' if mailer_ok else '#ff9f1c'};">MAILER: {mailer_etiqueta}</span>
                 </div>
             </div>
             <h1>Panel de Correos Promocionales</h1>
-            <p class="sub">Dispara campañas de prueba y monitorea el progreso SMTP en vivo.</p>
+            <p class="sub">Dispara campañas de prueba y monitorea el progreso de envío en vivo.</p>
             {aviso_error}
-            {aviso_smtp}
+            {aviso_mailer}
 
             <div class="btn-wrap">
                 <div class="row">
@@ -800,7 +870,7 @@ def panel_promos():
                     progresoTiempo.textContent = `${{segs}}s • ${{pct}}%`;
 
                     if (segs >= 2 && segs < 6) {{
-                        progresoTexto.textContent = 'Enviando correos por Gmail SMTP...';
+                        progresoTexto.textContent = 'Enviando correos por API HTTPS...';
                     }} else if (segs >= 6 && segs < 15) {{
                         progresoTexto.textContent = 'Servidor ocupado enviando lote, sigue activo...';
                     }} else if (segs >= 15) {{
