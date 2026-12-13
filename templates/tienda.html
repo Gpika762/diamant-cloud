@@ -124,7 +124,7 @@
         }
 
         .header-section {
-            margin-bottom: 40px;
+            margin-bottom: 32px;
         }
 
         h1 {
@@ -140,16 +140,172 @@
             margin: 0;
         }
 
+        /* 🎠 CARRUSEL PROMOCIONAL AUTOMÁTICO */
+        .promo-carousel {
+            background: linear-gradient(135deg, rgba(10, 110, 242, 0.18), rgba(22, 23, 29, 0.92));
+            border: 1px solid rgba(10, 110, 242, 0.35);
+            border-radius: 22px;
+            padding: 24px 26px;
+            margin-bottom: 28px;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+        }
+
+        .promo-top-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+
+        .promo-tag {
+            display: inline-block;
+            background-color: rgba(10, 110, 242, 0.22);
+            color: #60a5fa;
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            padding: 4px 11px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.7px;
+        }
+
+        .promo-season {
+            font-size: 12px;
+            color: var(--text-muted);
+            font-weight: 600;
+        }
+
+        .promo-content {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .promo-title {
+            margin: 0 0 6px 0;
+            font-size: 22px;
+            font-weight: 800;
+            color: var(--text-main);
+        }
+
+        .promo-subtitle {
+            margin: 0;
+            font-size: 14px;
+            color: #cbd5e1;
+            max-width: 680px;
+            line-height: 1.5;
+        }
+
+        .promo-actions {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .promo-btn {
+            background-color: var(--primary);
+            color: #ffffff;
+            border: none;
+            padding: 10px 16px;
+            border-radius: 12px;
+            font-size: 13px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background-color 0.2s, transform 0.15s;
+        }
+
+        .promo-btn:hover {
+            background-color: var(--primary-hover);
+            transform: translateY(-1px);
+        }
+
+        .promo-nav-btn {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: var(--text-main);
+            border: 1px solid var(--border);
+            width: 36px;
+            height: 36px;
+            border-radius: 10px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+
+        .promo-nav-btn:hover {
+            background-color: rgba(255, 255, 255, 0.16);
+        }
+
+        .promo-dots {
+            display: flex;
+            gap: 7px;
+            margin-top: 16px;
+        }
+
+        .promo-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: rgba(255, 255, 255, 0.22);
+            border: none;
+            padding: 0;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .promo-dot.active {
+            width: 22px;
+            border-radius: 999px;
+            background-color: var(--primary);
+        }
+
+        /* 🔎 BARRA DE BÚSQUEDA Y FILTRO */
+        .store-toolbar {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+
+        .store-search-input {
+            flex: 1;
+            min-width: 230px;
+            padding: 11px 14px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 13.5px;
+        }
+
+        .store-filter-select {
+            width: 190px;
+            padding: 11px 14px;
+            background-color: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            color: var(--text-main);
+            font-size: 13.5px;
+        }
+
         /* 📦 PANEL EXCLUSIVO MONITOR OTA */
         .ota-monitor-card {
             background: linear-gradient(135deg, rgba(255, 149, 0, 0.1), rgba(22, 23, 29, 0.6));
             border: 1px solid rgba(255, 149, 0, 0.25);
             border-radius: 20px;
             padding: 20px;
-            margin-bottom: 35px;
+            margin-bottom: 28px;
             display: flex;
             justify-content: space-between;
             align-items: center;
+            flex-wrap: wrap;
+            gap: 14px;
             box-shadow: 0 4px 20px rgba(255, 149, 0, 0.05);
         }
 
@@ -684,6 +840,26 @@
                 <p class="sub">Repositorio oficial de paquetes binarios para Diamant OS Core.</p>
             </div>
 
+            <!-- 🎠 CARRUSEL PROMOCIONAL DINÁMICO -->
+            <div id="promoCarousel" class="promo-carousel">
+                <div class="promo-top-row">
+                    <span id="promoTag" class="promo-tag">DESTACADO</span>
+                    <span id="promoSeason" class="promo-season">Cargando temporada...</span>
+                </div>
+                <div class="promo-content">
+                    <div>
+                        <h2 id="promoTitle" class="promo-title">Novedades en Diamant Store</h2>
+                        <p id="promoSubtitle" class="promo-subtitle">Sincronizando destacados desde Diamant Cloud...</p>
+                    </div>
+                    <div class="promo-actions">
+                        <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(-1)" title="Anterior">‹</button>
+                        <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(1)" title="Siguiente">›</button>
+                        <button type="button" id="promoActionBtn" class="promo-btn" onclick="irAppPromoActual()">Ver en tienda</button>
+                    </div>
+                </div>
+                <div id="promoDots" class="promo-dots"></div>
+            </div>
+
             {% if usuario %}
             <div class="ota-monitor-card">
                 <div class="ota-info-layout">
@@ -700,9 +876,20 @@
             </div>
             {% endif %}
 
-            <div class="store-grid">
+            <!-- 🔎 BUSCADOR Y FILTRO -->
+            <div class="store-toolbar">
+                <input type="text" id="buscarAppInput" class="store-search-input" placeholder="Buscar app, autor o función..." oninput="filtrarTienda()">
+                <select id="filtroCategoriaSelect" class="store-filter-select" onchange="filtrarTienda()">
+                    <option value="">Todas las categorías</option>
+                    <option value="Juegos">🎮 Juegos</option>
+                    <option value="Sistema">⚙️ Sistema</option>
+                    <option value="Herramientas">🧮 Herramientas</option>
+                </select>
+            </div>
+
+            <div class="store-grid" id="storeGrid">
                 {% for app in aplicaciones %}
-                <div class="app-card">
+                <div class="app-card" data-nombre="{{ (app.nombre or '') | lower }}" data-categoria="{{ app.categoria or '' }}" data-texto="{{ ((app.nombre or '') ~ ' ' ~ (app.descripcion or '') ~ ' ' ~ (app.autor or '')) | lower }}">
                     <div>
                         <div class="card-top">
                             <div class="app-icon">{{ app.nombre[0] | upper }}</div>
@@ -872,6 +1059,96 @@ namespace DiamantApps
 
     <script>
         const usuarioActual = {{ (usuario or '') | tojson }};
+        let promosLista = [];
+        let indicePromoActual = 0;
+        let temporizadorCarrusel = null;
+
+        async function cargarCarruselPromo() {
+            try {
+                const resp = await fetch('/api/store/promo');
+                const data = await resp.json();
+                if (!resp.ok || !data.ok || !Array.isArray(data.promos) || data.promos.length === 0) {
+                    return;
+                }
+                promosLista = data.promos;
+                indicePromoActual = 0;
+                const temporadaEl = document.getElementById('promoSeason');
+                if (temporadaEl) {
+                    temporadaEl.textContent = `Temporada: ${data.temporada || 'Normal'}`;
+                }
+                renderizarSlidePromo();
+                iniciarAutoAvancePromo();
+            } catch (err) {
+                console.warn('No se pudo cargar el carrusel promocional:', err);
+            }
+        }
+
+        function renderizarSlidePromo() {
+            if (!promosLista.length) return;
+            const slide = promosLista[indicePromoActual];
+            document.getElementById('promoTag').textContent = slide.etiqueta || 'DESTACADO';
+            document.getElementById('promoTitle').textContent = slide.titulo || 'Novedad';
+            document.getElementById('promoSubtitle').textContent = slide.subtitulo || '';
+
+            const dotsContainer = document.getElementById('promoDots');
+            dotsContainer.innerHTML = '';
+            promosLista.forEach((_, idx) => {
+                const dot = document.createElement('button');
+                dot.type = 'button';
+                dot.className = `promo-dot ${idx === indicePromoActual ? 'active' : ''}`;
+                dot.onclick = () => {
+                    indicePromoActual = idx;
+                    renderizarSlidePromo();
+                    iniciarAutoAvancePromo();
+                };
+                dotsContainer.appendChild(dot);
+            });
+        }
+
+        function moverSlidePromo(delta) {
+            if (!promosLista.length) return;
+            indicePromoActual = (indicePromoActual + delta + promosLista.length) % promosLista.length;
+            renderizarSlidePromo();
+            iniciarAutoAvancePromo();
+        }
+
+        function iniciarAutoAvancePromo() {
+            if (temporizadorCarrusel) {
+                clearInterval(temporizadorCarrusel);
+            }
+            if (promosLista.length > 1) {
+                temporizadorCarrusel = setInterval(() => {
+                    indicePromoActual = (indicePromoActual + 1) % promosLista.length;
+                    renderizarSlidePromo();
+                }, 6500);
+            }
+        }
+
+        function irAppPromoActual() {
+            if (!promosLista.length) return;
+            const slide = promosLista[indicePromoActual];
+            const nombreApp = (slide.app || '').trim();
+            const inputBuscar = document.getElementById('buscarAppInput');
+            if (inputBuscar && nombreApp) {
+                inputBuscar.value = nombreApp;
+                filtrarTienda();
+                document.getElementById('storeGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+        }
+
+        function filtrarTienda() {
+            const texto = (document.getElementById('buscarAppInput')?.value || '').trim().toLowerCase();
+            const categoria = (document.getElementById('filtroCategoriaSelect')?.value || '').trim().toLowerCase();
+            const tarjetas = document.querySelectorAll('#storeGrid .app-card');
+
+            tarjetas.forEach(card => {
+                const datosTexto = (card.getAttribute('data-texto') || '').toLowerCase();
+                const datosCat = (card.getAttribute('data-categoria') || '').toLowerCase();
+                const coincideTexto = !texto || datosTexto.includes(texto);
+                const coincideCat = !categoria || datosCat === categoria;
+                card.style.display = (coincideTexto && coincideCat) ? '' : 'none';
+            });
+        }
 
         function switchTab(viewName, btnElement) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
@@ -990,6 +1267,8 @@ namespace DiamantApps
         }
 
         window.addEventListener('DOMContentLoaded', () => {
+            cargarCarruselPromo();
+
             const urlParams = new URLSearchParams(window.location.search);
             if (urlParams.has('error_review')) {
                 showErrorModal(urlParams.get('error_review'));
