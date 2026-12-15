@@ -940,6 +940,7 @@ def panel_promos():
             <div class="nav-links">
                 <a href="/" class="volver">← Volver a Diamant Store</a>
                 <a href="/panel_update" class="volver" style="color:#a855f7;">🚀 Ir al Panel OTA</a>
+                <a href="/panel_apps" class="volver" style="color:#f87171;">🗑️ Gestionar Apps</a>
             </div>
         </div>
 
@@ -2196,6 +2197,97 @@ def _guardar_aplicacion_en_cloud(nombre, version, descripcion, categoria, pagina
         return False, f"Error al guardar la app: {str(e)}", 500
 
 
+def _eliminar_aplicacion_en_cloud(app_id=None, nombre_app=None, borrar_cloudinary=True):
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+
+        if app_id is not None:
+            cursor.execute("SELECT id, nombre, autor, url_descarga FROM aplicaciones WHERE id = %s", (app_id,))
+            fila = cursor.fetchone()
+        elif nombre_app:
+            limpio = nombre_app.strip().lower()
+            guiones = limpio.replace(" ", "_")
+            cursor.execute(
+                """
+                SELECT id, nombre, autor, url_descarga FROM aplicaciones
+                WHERE LOWER(nombre) = %s OR LOWER(nombre) = %s
+                ORDER BY fecha_subida DESC LIMIT 1
+                """,
+                (limpio, guiones)
+            )
+            fila = cursor.fetchone()
+        else:
+            cursor.close()
+            conexion.close()
+            return False, "Debes indicar 'id' o 'nombre'.", 400
+
+        if not fila:
+            cursor.close()
+            conexion.close()
+            return False, "Aplicación no encontrada en Diamant Cloud.", 404
+
+        id_encontrado = fila["id"]
+        nombre_encontrado = fila["nombre"]
+
+        cursor.execute("DELETE FROM aplicaciones WHERE id = %s", (id_encontrado,))
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+
+        if borrar_cloudinary and nombre_encontrado:
+            try:
+                nombre_archivo_cs = f"{nombre_encontrado.lower().replace(' ', '_')}.cs"
+                cloudinary.uploader.destroy(
+                    f"diamant_store_uploads/{nombre_archivo_cs}",
+                    resource_type="raw"
+                )
+            except Exception as cloud_err:
+                print(f"⚠️ No se pudo borrar archivo en Cloudinary ({nombre_encontrado}): {cloud_err}")
+
+        return True, {"id": id_encontrado, "nombre": nombre_encontrado}, 200
+    except Exception as e:
+        return False, f"Error al eliminar aplicación: {str(e)}", 500
+
+
+def _autorizado_para_borrar_app(autor_app, datos, form):
+    admin_key = (datos.get("admin_key") or form.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
+    if admin_key and admin_key == ADMIN_PASSWORD_UPDATE:
+        return True, ""
+
+    usuario_req = normalizar_username(
+        datos.get("usuario") or datos.get("cuenta") or datos.get("autor") or
+        form.get("usuario") or form.get("cuenta") or form.get("autor") or
+        session.get("usuario") or ""
+    )
+    password_req = datos.get("password") or form.get("password") or ""
+
+    if session.get("usuario") and normalizar_username(session.get("usuario")) == normalizar_username(autor_app):
+        return True, ""
+
+    if not usuario_req or not password_req:
+        return False, "Se requiere clave de administrador o credenciales del autor para eliminar."
+
+    if usuario_req != normalizar_username(autor_app):
+        return False, "Solo el autor de la aplicación o un administrador puede eliminarla."
+
+    try:
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute("SELECT password, estado_cuenta FROM usuarios WHERE username = %s", (usuario_req,))
+        fila = cursor.fetchone()
+        cursor.close()
+        conexion.close()
+
+        if not fila or not check_password_hash(fila[0], password_req):
+            return False, "Credenciales inválidas."
+        if (fila[1] or "activa") == "eliminada_temporal":
+            return False, "La cuenta está desactivada temporalmente."
+        return True, ""
+    except Exception as e:
+        return False, f"Error validando permisos: {str(e)}"
+
+
 @app.route('/api/apps/subir', methods=['POST'])
 def api_subir_app_diamant_ui():
     """Endpoint POST para subir aplicaciones desde Diamant UI / Diamant Store"""
@@ -2253,6 +2345,184 @@ def api_subir_app_diamant_ui():
         "message": "Aplicación publicada en Diamant Store",
         "app": payload_or_err
     }), 201
+
+
+@app.route('/api/apps/eliminar', methods=['POST', 'DELETE'])
+def api_eliminar_app():
+    datos = request.get_json(silent=True) or {}
+    form = request.form or {}
+
+    app_id = datos.get("id") or form.get("id") or request.args.get("id")
+    nombre_app = (datos.get("nombre") or form.get("nombre") or request.args.get("nombre") or "").strip()
+
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        if app_id is not None and str(app_id).strip().isdigit():
+            cursor.execute("SELECT autor FROM aplicaciones WHERE id = %s", (int(app_id),))
+            fila = cursor.fetchone()
+        elif nombre_app:
+            limpio = nombre_app.lower()
+            guiones = limpio.replace(" ", "_")
+            cursor.execute(
+                "SELECT autor FROM aplicaciones WHERE LOWER(nombre) = %s OR LOWER(nombre) = %s ORDER BY fecha_subida DESC LIMIT 1",
+                (limpio, guiones)
+            )
+            fila = cursor.fetchone()
+        else:
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "error": "Falta 'id' o 'nombre' de la aplicación."}), 400
+        cursor.close()
+        conexion.close()
+
+        if not fila:
+            return jsonify({"ok": False, "error": "Aplicación no encontrada."}), 404
+
+        permitido, motivo = _autorizado_para_borrar_app(fila["autor"], datos, form)
+        if not permitido:
+            return jsonify({"ok": False, "error": motivo}), 403
+
+        id_num = int(app_id) if (app_id is not None and str(app_id).strip().isdigit()) else None
+        ok_del, info_or_err, status_code = _eliminar_aplicacion_en_cloud(
+            app_id=id_num,
+            nombre_app=None if id_num is not None else nombre_app,
+            borrar_cloudinary=True
+        )
+        if not ok_del:
+            return jsonify({"ok": False, "error": info_or_err}), status_code
+
+        return jsonify({
+            "ok": True,
+            "message": f"Aplicación '{info_or_err['nombre']}' eliminada de Diamant Cloud.",
+            "eliminada": info_or_err
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/apps/<int:app_id>', methods=['DELETE'])
+def api_eliminar_app_por_id(app_id):
+    datos = request.get_json(silent=True) or {}
+    form = request.form or {}
+
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute("SELECT autor FROM aplicaciones WHERE id = %s", (app_id,))
+        fila = cursor.fetchone()
+        cursor.close()
+        conexion.close()
+
+        if not fila:
+            return jsonify({"ok": False, "error": "App no encontrada"}), 404
+
+        permitido, motivo = _autorizado_para_borrar_app(fila["autor"], datos, form)
+        if not permitido:
+            return jsonify({"ok": False, "error": motivo}), 403
+
+        ok_del, info_or_err, status_code = _eliminar_aplicacion_en_cloud(app_id=app_id, borrar_cloudinary=True)
+        if not ok_del:
+            return jsonify({"ok": False, "error": info_or_err}), status_code
+
+        return jsonify({
+            "ok": True,
+            "message": f"Aplicación '{info_or_err['nombre']}' eliminada.",
+            "eliminada": info_or_err
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/panel_apps', methods=['GET'])
+def panel_apps():
+    apps_lista = []
+    error_db = ""
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute("SELECT id, nombre, version, categoria, autor, fecha_subida FROM aplicaciones ORDER BY fecha_subida DESC")
+        apps_lista = [dict(r) for r in cursor.fetchall()]
+        cursor.close()
+        conexion.close()
+    except Exception as e:
+        error_db = str(e)
+
+    filas = ""
+    for a in apps_lista:
+        n_safe = html.escape(str(a.get("nombre") or ""))
+        v_safe = html.escape(str(a.get("version") or "1.0"))
+        c_safe = html.escape(str(a.get("categoria") or "General"))
+        aut_safe = html.escape(str(a.get("autor") or "comunidad"))
+        aid = a.get("id")
+        filas += (
+            f"<tr>"
+            f"<td><strong>{n_safe}</strong> <span style='color:#94a3b8;font-size:12px;'>v{v_safe}</span></td>"
+            f"<td>{c_safe}</td>"
+            f"<td style='font-family:monospace;font-size:12.5px;'>@{aut_safe}</td>"
+            f"<td><button onclick=\"borrarApp({aid}, '{n_safe}')\" style='background:#dc2626;color:#fff;border:none;padding:7px 12px;border-radius:8px;font-weight:700;cursor:pointer;'>Eliminar</button></td>"
+            f"</tr>"
+        )
+
+    if not filas:
+        filas = "<tr><td colspan='4' style='text-align:center;color:#94a3b8;padding:20px;'>No hay apps publicadas en la nube.</td></tr>"
+
+    aviso = f"<div style='background:rgba(220,38,38,0.15);border:1px solid rgba(220,38,38,0.4);padding:12px;border-radius:10px;margin-bottom:14px;color:#fca5a5;'>{html.escape(error_db)}</div>" if error_db else ""
+
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Gestionar Apps // Diamant Cloud</title>
+        <style>
+            body {{ font-family: 'Segoe UI', sans-serif; background:#07080c; color:#f4f7fb; margin:0; padding:30px 16px; display:flex; justify-content:center; }}
+            .card {{ background:#131620; border:1px solid #222738; border-radius:20px; padding:26px; width:100%; max-width:820px; }}
+            h1 {{ margin:0 0 6px 0; font-size:24px; }}
+            p {{ margin:0 0 18px 0; color:#94a3b8; font-size:13.5px; }}
+            input {{ width:100%; padding:11px 14px; border-radius:10px; border:1px solid #222738; background:#1b1f2d; color:#fff; margin-bottom:16px; box-sizing:border-box; }}
+            table {{ width:100%; border-collapse:collapse; background:#0e1017; border-radius:12px; overflow:hidden; }}
+            th, td {{ padding:11px 13px; border-bottom:1px solid #1b2234; text-align:left; font-size:13.5px; }}
+            th {{ background:#161925; color:#94a3b8; font-size:11.5px; text-transform:uppercase; }}
+            a {{ color:#00d2ff; text-decoration:none; font-weight:700; display:inline-block; margin-top:18px; margin-right:16px; }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <h1>🗑️ Eliminar Apps en Diamant Cloud</h1>
+            <p>Ingresa tu clave de administrador para borrar apps de PostgreSQL y limpiar su archivo en Cloudinary.</p>
+            {aviso}
+            <input type="password" id="adminKey" placeholder="Clave de administrador (ADMIN_PASSWORD_UPDATE)">
+            <table>
+                <thead><tr><th>Aplicación</th><th>Categoría</th><th>Autor</th><th>Acción</th></tr></thead>
+                <tbody>{filas}</tbody>
+            </table>
+            <a href="/">← Volver a Diamant Store</a>
+            <a href="/panel_promos" style="color:#a855f7;">📣 Panel Promos</a>
+        </div>
+        <script>
+            async function borrarApp(id, nombre) {{
+                const adminKey = document.getElementById('adminKey').value.trim();
+                if (!adminKey) {{
+                    alert('Ingresa la clave de administrador primero.');
+                    return;
+                }}
+                if (!confirm(`¿Eliminar "${{nombre}}" (ID ${{id}}) de la nube?`)) return;
+
+                const resp = await fetch(`/api/apps/${{id}}`, {{
+                    method: 'DELETE',
+                    headers: {{ 'Content-Type': 'application/json' }},
+                    body: JSON.stringify({{ admin_key: adminKey }})
+                }});
+                const data = await resp.json();
+                alert(data.message || data.error || 'Listo');
+                if (resp.ok && data.ok) location.reload();
+            }}
+        </script>
+    </body>
+    </html>
+    """
 
 
 @app.route('/', methods=['GET'])
@@ -2426,15 +2696,14 @@ def eliminar_app(app_id):
     if 'usuario' not in session:
         return redirect(url_for('pagina_web'))
     try:
-        conexion = conectar_db()
+        conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
         cursor.execute('SELECT autor FROM aplicaciones WHERE id = %s', (app_id,))
         resultado = cursor.fetchone()
-        if resultado and resultado[0] == session['usuario']:
-            cursor.execute('DELETE FROM aplicaciones WHERE id = %s', (app_id,))
-            conexion.commit()
         cursor.close()
         conexion.close()
+        if resultado and normalizar_username(resultado["autor"]) == normalizar_username(session['usuario']):
+            _eliminar_aplicacion_en_cloud(app_id=app_id, borrar_cloudinary=True)
     except Exception as e:
         print(f"Error al eliminar la app: {e}")
     return redirect(url_for('pagina_web'))
