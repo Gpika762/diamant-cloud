@@ -242,7 +242,7 @@ def enviar_correo_smtp(destinatario, codigo_token):
 
 
 # =====================================================================
-# 📣 CARRUSEL PROMOCIONAL ADAPTATIVO Y CAMPAÑAS BREVO API
+# 📣 CARRUSEL PROMOCIONAL 1.0.0 Y CAMPAÑAS BREVO API
 # =====================================================================
 
 def obtener_temporada_actual(fecha=None):
@@ -258,14 +258,14 @@ def clasificar_objeto_app(app_item):
     """Genera etiqueta, enfoque y texto adaptado según el tipo de objeto o categoría."""
     cat = (app_item.get("categoria") or "").strip().lower()
     nombre = (app_item.get("nombre") or "Aplicación").strip()
-    version = app_item.get("version") or "1.0"
+    version = app_item.get("version") or "1.0.0"
     autor = app_item.get("autor") or "Comunidad Diamant"
     desc = (app_item.get("descripcion") or "").strip()
 
     nombre_low = nombre.lower()
     if "juego" in cat or any(k in nombre_low for k in ["game", "rat", "football", "wars", "quest", "arcade"]):
         etiqueta = "🎮 MÓDULO LÚDICO"
-        prefijo = f"v{version} • Listo para jugar"
+        prefijo = f"v{version} • Listo para 1.0.0"
         cuerpo = desc or f"Entretenimiento y partida rápida por @{autor}."
         color = "#a855f7"
     elif "sistema" in cat or "kernel" in cat or any(k in nombre_low for k in ["ui", "os", "shell", "driver", "ota", "kernel"]):
@@ -299,6 +299,14 @@ def generar_carrusel_automatico(apps_lista):
     slides = []
     primera_app = apps_lista[0]["nombre"] if apps_lista else ""
 
+    slides.append({
+        "etiqueta": "💎 ESTRENO 1.0.0",
+        "titulo": "Diamant UI 1.0.0 — Lanzamiento en Camino",
+        "subtitulo": "Publicidad oficial de estreno: seguimos testeando la 1.0.0 mientras preparamos el despliegue.",
+        "app": primera_app,
+        "color": "#00d2ff"
+    })
+
     if temporada == "Navidad":
         slides.append({
             "etiqueta": "🎄 EDICIÓN NAVIDAD",
@@ -310,18 +318,10 @@ def generar_carrusel_automatico(apps_lista):
     elif temporada == "FinDeAno":
         slides.append({
             "etiqueta": "🎆 CIERRE DE CICLO",
-            "titulo": "Resumen & Últimos Lanzamientos",
-            "subtitulo": "Revisa los paquetes más recientes y deja tu entorno listo para el nuevo año.",
+            "titulo": "Camino al Lanzamiento 1.0.0",
+            "subtitulo": "Revisa los paquetes más recientes y deja tu entorno listo para el estreno.",
             "app": primera_app,
             "color": "#a855f7"
-        })
-    else:
-        slides.append({
-            "etiqueta": "⚡ DIAMANT CLOUD",
-            "titulo": "Novedades en Producción Real",
-            "subtitulo": "Paquetes binarios, utilidades y módulos compilables directo en el ecosistema.",
-            "app": primera_app,
-            "color": "#00d2ff"
         })
 
     for app_item in (apps_lista or [])[:4]:
@@ -333,8 +333,8 @@ def generar_carrusel_automatico(apps_lista):
 def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destacadas=None):
     apps_destacadas = apps_destacadas or []
     lineas_texto = [
-        "DIAMANT STORE // NOVEDADES",
-        "=" * 32,
+        "DIAMANT STORE // LANZAMIENTO 1.0.0",
+        "=" * 34,
         f"Temporada: {temporada}",
         f"{titulo_promo}",
         "",
@@ -345,7 +345,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
         lineas_texto.append("Paquetes recientes:")
         for item in apps_destacadas[:3]:
             nombre_txt = item.get("nombre", "Módulo")
-            ver_txt = item.get("version", "1.0")
+            ver_txt = item.get("version", "1.0.0")
             cat_txt = item.get("categoria") or "General"
             lineas_texto.append(f"  - {nombre_txt} (v{ver_txt}) [{cat_txt}]")
     lineas_texto.extend([
@@ -355,26 +355,17 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
     texto_plano = "\n".join(lineas_texto)
 
     temp_safe = html.escape(str(temporada or "Normal"))
-    titulo_safe = html.escape(str(titulo_promo or "Novedades en Diamant Store"))
+    titulo_safe = html.escape(str(titulo_promo or "Lanzamiento Diamant UI 1.0.0"))
     mensaje_safe = html.escape(str(mensaje_promo or ""))
 
-    if temporada == "Navidad":
-        acento = "#22c55e"
-        badge_bg = "#14532d"
-        badge_txt = "#bbf7d0"
-    elif temporada == "FinDeAno":
-        acento = "#a855f7"
-        badge_bg = "#3b0764"
-        badge_txt = "#e9d5ff"
-    else:
-        acento = "#0ea5e9"
-        badge_bg = "#082f49"
-        badge_txt = "#bae6fd"
+    acento = "#0ea5e9"
+    badge_bg = "#082f49"
+    badge_txt = "#bae6fd"
 
     filas_apps_html = ""
     for item in apps_destacadas[:3]:
         n_safe = html.escape(str(item.get("nombre", "Aplicación")))
-        v_safe = html.escape(str(item.get("version", "1.0")))
+        v_safe = html.escape(str(item.get("version", "1.0.0")))
         c_safe = html.escape(str(item.get("categoria") or "General"))
         filas_apps_html += f"""
         <tr>
@@ -413,7 +404,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                         <tr>
                             <td style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:{acento};text-transform:uppercase;">
-                                DIAMANT CLOUD // STORE
+                                DIAMANT CLOUD // 1.0.0
                             </td>
                             <td style="text-align:right;">
                                 <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:{badge_bg};color:{badge_txt};font-size:11px;font-weight:700;">
@@ -436,8 +427,8 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
                     <table role="presentation" cellspacing="0" cellpadding="0">
                         <tr>
                             <td style="border-radius:11px;background:{acento};">
-                                <a href="https://diamant-cloud.onrender.com/" target="_blank" style="display:inline-block;padding:12px 20px;font-size:13px;font-weight:800;color:#06080f;text-decoration:none;border-radius:11px;">
-                                    Explorar Diamant Store →
+                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:12px 20px;font-size:13px;font-weight:800;color:#06080f;text-decoration:none;border-radius:11px;">
+                                    Ver Estreno 1.0.0 →
                                 </a>
                             </td>
                         </tr>
@@ -477,7 +468,7 @@ def ejecutar_campana_promocional(forzar=False):
         return {"ok": False, "error": "BREVO_API_KEY no está configurada en Render."}
 
     temporada = obtener_temporada_actual()
-    clave_ciclo = f"{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
+    clave_ciclo = f"100_{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
 
     try:
         conexion = conectar_db(usar_dict=True)
@@ -521,20 +512,11 @@ def ejecutar_campana_promocional(forzar=False):
         if apps_recientes:
             resumen_apps = ", ".join([f"{a['nombre']} (v{a['version']})" for a in apps_recientes])
         else:
-            resumen_apps = "nuevos módulos y herramientas listas en la tienda"
+            resumen_apps = "nuevos módulos y herramientas listas para 1.0.0"
 
-        if temporada == "Navidad":
-            asunto = "🎄 Novedades de Navidad en Diamant Store"
-            titulo_promo = "¡Feliz temporada en Diamant Store!"
-            mensaje_promo = f"Revisa las novedades disponibles ahora: {resumen_apps}."
-        elif temporada == "FinDeAno":
-            asunto = "🎆 Cierre de Año y novedades en Diamant Store"
-            titulo_promo = "¡Cerramos el ciclo con novedades en Diamant Store!"
-            mensaje_promo = f"Explora lo último disponible: {resumen_apps}."
-        else:
-            asunto = "💎 Novedades y recomendaciones en Diamant Store"
-            titulo_promo = "Actualizaciones y apps destacadas en Diamant Store"
-            mensaje_promo = f"Échales un vistazo a: {resumen_apps}."
+        asunto = "💎 Lanzamiento Diamant UI 1.0.0 — Novedades en Diamant Store"
+        titulo_promo = "¡Se acerca el estreno de Diamant UI 1.0.0!"
+        mensaje_promo = f"Seguimos testeando la 1.0.0. Mientras tanto, mira lo último en la tienda: {resumen_apps}."
 
         destinos = [
             (cta.get("correo_recuperacion") or "").strip()
@@ -604,6 +586,131 @@ def iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600):
     hilo.start()
 
 
+@app.route('/lanzamiento', methods=['GET'])
+def pagina_lanzamiento_100():
+    return """
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Diamant UI 1.0.0 — Lanzamiento</title>
+        <style>
+            * { box-sizing: border-box; }
+            body {
+                margin: 0;
+                min-height: 100vh;
+                display: grid;
+                place-items: center;
+                font-family: 'Segoe UI', system-ui, sans-serif;
+                background: radial-gradient(circle at 50% 25%, #163b7a 0%, #070d1a 62%, #050912 100%);
+                color: #f8fafc;
+                overflow: hidden;
+            }
+            .wrap {
+                text-align: center;
+                padding: 36px 24px;
+                max-width: 680px;
+                width: 100%;
+            }
+            .gema {
+                width: 84px;
+                height: 84px;
+                margin: 0 auto 18px;
+                background: linear-gradient(135deg, #bae6fd, #38bdf8 48%, #2563eb 100%);
+                clip-path: polygon(50% 0%, 96% 50%, 50% 100%, 4% 50%);
+                box-shadow: 0 0 42px rgba(56, 189, 248, 0.55);
+                animation: girar 4.5s linear infinite;
+            }
+            @keyframes girar {
+                0% { transform: rotateY(0deg) scale(1); }
+                50% { transform: rotateY(180deg) scale(1.06); }
+                100% { transform: rotateY(360deg) scale(1); }
+            }
+            .badge {
+                display: inline-block;
+                padding: 5px 14px;
+                border-radius: 999px;
+                background: rgba(37, 99, 235, 0.25);
+                border: 1px solid rgba(125, 211, 252, 0.55);
+                color: #e0f2fe;
+                font-weight: 700;
+                font-size: 13px;
+                margin-bottom: 12px;
+            }
+            h1 {
+                margin: 0 0 8px;
+                font-size: clamp(30px, 6vw, 48px);
+                letter-spacing: -0.02em;
+            }
+            p {
+                margin: 0 auto 24px;
+                color: #bae6fd;
+                max-width: 520px;
+                line-height: 1.5;
+            }
+            .countdown {
+                display: flex;
+                justify-content: center;
+                gap: 12px;
+                flex-wrap: wrap;
+                margin-bottom: 26px;
+            }
+            .box {
+                min-width: 92px;
+                padding: 14px 12px;
+                border-radius: 14px;
+                background: rgba(10, 20, 42, 0.78);
+                border: 1px solid rgba(125, 211, 252, 0.28);
+            }
+            .num { font-size: 28px; font-weight: 800; color: #f8fafc; }
+            .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7dd3fc; }
+            a {
+                display: inline-block;
+                padding: 12px 22px;
+                border-radius: 12px;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
+                color: #050912;
+                font-weight: 800;
+                text-decoration: none;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="gema"></div>
+            <div class="badge">VERSIÓN 1.0.0 • EN PRUEBAS</div>
+            <h1>DIAMANT UI</h1>
+            <p>Publicidad oficial de lanzamiento. Seguimos testeando la 1.0.0 antes del despliegue general.</p>
+            <div class="countdown">
+                <div class="box"><div class="num" id="d">00</div><div class="lbl">Días</div></div>
+                <div class="box"><div class="num" id="h">00</div><div class="lbl">Horas</div></div>
+                <div class="box"><div class="num" id="m">00</div><div class="lbl">Min</div></div>
+                <div class="box"><div class="num" id="s">00</div><div class="lbl">Seg</div></div>
+            </div>
+            <a href="/">Ir a Diamant Store</a>
+        </div>
+        <script>
+            const target = new Date("2027-01-10T13:00:00Z").getTime();
+            function tick() {
+                const diff = Math.max(0, target - Date.now());
+                const d = Math.floor(diff / 86400000);
+                const h = Math.floor((diff % 86400000) / 3600000);
+                const m = Math.floor((diff % 3600000) / 60000);
+                const s = Math.floor((diff % 60000) / 1000);
+                document.getElementById("d").textContent = String(d).padStart(2, "0");
+                document.getElementById("h").textContent = String(h).padStart(2, "0");
+                document.getElementById("m").textContent = String(m).padStart(2, "0");
+                document.getElementById("s").textContent = String(s).padStart(2, "0");
+            }
+            tick();
+            setInterval(tick, 1000);
+        </script>
+    </body>
+    </html>
+    """
+
+
 @app.route('/api/store/promo', methods=['GET'])
 def api_store_promo():
     try:
@@ -616,6 +723,7 @@ def api_store_promo():
         slides = generar_carrusel_automatico(apps)
         return jsonify({
             "ok": True,
+            "version_lanzamiento": "1.0.0",
             "temporada": obtener_temporada_actual(),
             "promos": slides
         }), 200
@@ -867,7 +975,7 @@ def panel_promos():
             }}
             th, td {{
                 padding: 12px 14px;
-                border-bottom: 1px solid #1b1f2d;
+                border-bottom: 1px solid #1b2234;
                 text-align: left;
                 font-size: 13.5px;
             }}
@@ -896,7 +1004,7 @@ def panel_promos():
     <body>
         <div class="card">
             <div class="top-bar">
-                <span class="chip">Diamant Mailer // OS Core</span>
+                <span class="chip">Diamant Mailer // 1.0.0</span>
                 <div class="stats">
                     <span class="stat-pill">Cuentas: {total_cuentas}</span>
                     <span class="stat-pill" style="color:#00e676;">Listas envío: {listas_count}</span>
@@ -904,14 +1012,14 @@ def panel_promos():
                 </div>
             </div>
             <h1>Panel de Correos Promocionales</h1>
-            <p class="sub">Dispara campañas de prueba y monitorea el progreso de envío en vivo.</p>
+            <p class="sub">Dispara campañas de lanzamiento 1.0.0 y monitorea el progreso en vivo.</p>
             {aviso_error}
             {aviso_mailer}
 
             <div class="btn-wrap">
                 <div class="row">
                     <input type="password" id="adminKey" placeholder="Clave admin (ej: diamant_admin_os_2026)">
-                    <button type="button" id="btnEnviar" class="send-btn" onclick="enviarCampana()">🚀 Enviar correos ahora</button>
+                    <button type="button" id="btnEnviar" class="send-btn" onclick="enviarCampana()">🚀 Enviar correos 1.0.0</button>
                 </div>
                 <div id="progresoBox" class="progreso-box">
                     <div class="progreso-meta">
@@ -939,6 +1047,7 @@ def panel_promos():
 
             <div class="nav-links">
                 <a href="/" class="volver">← Volver a Diamant Store</a>
+                <a href="/lanzamiento" class="volver" style="color:#38bdf8;">💎 Ver Estreno 1.0.0</a>
                 <a href="/panel_update" class="volver" style="color:#a855f7;">🚀 Ir al Panel OTA</a>
                 <a href="/panel_apps" class="volver" style="color:#f87171;">🗑️ Gestionar Apps</a>
             </div>
@@ -2767,3 +2876,4 @@ if __name__ == '__main__':
     iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
+
