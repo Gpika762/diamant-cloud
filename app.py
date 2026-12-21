@@ -1,4 +1,5 @@
 import os
+import re
 import json
 import html
 import base64
@@ -38,7 +39,7 @@ SMTP_PORT = 587
 SMTP_USER = os.environ.get("SMTP_USER", "diamant.company1936@gmail.com").strip()
 SMTP_PASS = os.environ.get("SMTP_PASS", "").strip()
 BREVO_SENDER_EMAIL = (os.environ.get("BREVO_SENDER_EMAIL") or SMTP_USER or "").strip()
-BREVO_SENDER_NAME = os.environ.get("BREVO_SENDER_NAME", "Diamant Store").strip()
+BREVO_SENDER_NAME = (os.environ.get("BREVO_SENDER_NAME") or "Diamant Store").strip()
 
 # 🌟 CONFIGURACIÓN DE CLOUDINARY
 cloudinary.config(
@@ -267,11 +268,30 @@ def enviar_correo_smtp(destinatario, codigo_token):
 
 
 # =====================================================================
-# 🤖 BOT DETECTOR DE DUPLICADOS
+# 🤖 BOT DETECTOR Y LIMPIADOR DE APPS REPETIDAS (VERSIÓN INFERIOR)
 # =====================================================================
 
 def _normalizar_nombre_app(nombre):
     return "".join(c for c in (nombre or "").lower() if c.isalnum())
+
+
+def _parsear_version_tuple(version_str):
+    """Convierte '1.0.5', '1.0.0 bf3', etc. en una tupla comparable."""
+    texto = (version_str or "0").strip().lower()
+    nums = [int(n) for n in re.findall(r'\d+', texto)]
+    if not nums:
+        nums = [0]
+    while len(nums) < 4:
+        nums.append(0)
+    # Si trae sufijo tipo beta/alpha/rc/bf, penaliza un poco frente a release limpio
+    es_prerelease = 0 if any(tag in texto for tag in ("alpha", "beta", "rc", "dev", "bf")) else 1
+    return tuple(nums[:4]) + (es_prerelease, texto)
+
+
+def _rank_app_para_conservar(app_item):
+    fecha = app_item.get("fecha_subida")
+    ts = fecha.timestamp() if hasattr(fecha, "timestamp") else 0.0
+    return (_parsear_version_tuple(app_item.get("version")), ts, int(app_item.get("id") or 0))
 
 
 def detectar_duplicados_apps(nombre_candidato=None, codigo_candidato=None):
@@ -326,10 +346,113 @@ def detectar_duplicados_apps(nombre_candidato=None, codigo_candidato=None):
     }
 
 
+def limpiar_apps_repetidas_version_inferior(nombre_objetivo=None, excluir_id=None, dry_run=False):
+    """
+    Elimina versiones inferiores de apps repetidas (mismo nombre normalizado o mismo hash SHA-256).
+    Conserva siempre la versión más alta (y en empate, la más reciente).
+    """
+    conexion = conectar_db(usar_dict=True)
+    cursor = conexion.cursor()
+    cursor.execute("SELECT id, nombre, version, autor, codigo_fuente, fecha_subida FROM aplicaciones ORDER BY id DESC")
+    apps = [dict(r) for r in cursor.fetchall()]
+    cursor.close()
+    conexion.close()
+
+    grupos = {}
+    for a in apps:
+        clave_n = _normalizar_nombre_app(a.get("nombre"))
+        if nombre_objetivo and clave_n != _normalizar_nombre_app(nombre_objetivo):
+            continue
+        if clave_n:
+            grupos.setdefault(clave_n, []).append(a)
+
+    # También agrupar hashes idénticos que tengan distinto nombre
+    por_hash = {}
+    for a in apps:
+        cod = (a.get("codigo_fuente") or "").strip()
+        if not cod:
+            continue
+        h = "hash:" + hashlib.sha256(cod.encode("utf-8")).hexdigest()
+        if nombre_objetivo and excluir_id is not None and a["id"] != excluir_id and _normalizar_nombre_app(a.get("nombre")) != _normalizar_nombre_app(nombre_objetivo):
+            continue
+        por_hash.setdefault(h, []).append(a)
+
+    candidatos_borrar = {}
+
+    for clave, lista in grupos.items():
+        if len(lista) <= 1:
+            continue
+        ordenada = sorted(lista, key=_rank_app_para_conservar, reverse=True)
+        ganadora = ordenada[0]
+        if excluir_id is not None:
+            for item in ordenada:
+                if item["id"] == excluir_id:
+                    ganadora = item
+                    break
+        for item in ordenada:
+            if item["id"] != ganadora["id"]:
+                candidatos_borrar[item["id"]] = {
+                    "id": item["id"],
+                    "nombre": item["nombre"],
+                    "version": item["version"],
+                    "motivo": f"version_inferior_a_{ganadora['version']}_id_{ganadora['id']}"
+                }
+
+    for h, lista in por_hash.items():
+        if len(lista) <= 1:
+            continue
+        ordenada = sorted(lista, key=_rank_app_para_conservar, reverse=True)
+        ganadora = ordenada[0]
+        for item in ordenada:
+            if item["id"] != ganadora["id"] and item["id"] not in candidatos_borrar:
+                candidatos_borrar[item["id"]] = {
+                    "id": item["id"],
+                    "nombre": item["nombre"],
+                    "version": item["version"],
+                    "motivo": f"codigo_duplicado_id_{ganadora['id']}"
+                }
+
+    eliminadas = []
+    errores = []
+
+    if not dry_run:
+        for app_id, info in candidatos_borrar.items():
+            ok_del, res_del, _ = _eliminar_aplicacion_en_cloud(app_id=app_id, borrar_cloudinary=True)
+            if ok_del:
+                eliminadas.append(info)
+            else:
+                errores.append({"id": app_id, "error": res_del})
+    else:
+        eliminadas = list(candidatos_borrar.values())
+
+    return {
+        "ok": len(errores) == 0,
+        "dry_run": dry_run,
+        "eliminadas_count": len(eliminadas),
+        "eliminadas": eliminadas,
+        "errores": errores
+    }
+
+
 @app.route('/api/apps/duplicados', methods=['GET'])
 def api_duplicados_apps():
     try:
         return jsonify(detectar_duplicados_apps()), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/bot/limpiar_apps', methods=['POST'])
+def api_bot_limpiar_apps():
+    datos = request.get_json(silent=True) or {}
+    clave = (datos.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
+    if clave != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de administrador incorrecta."}), 403
+    dry_run = bool(datos.get("dry_run", False))
+    nombre = (datos.get("nombre") or "").strip() or None
+    try:
+        res = limpiar_apps_repetidas_version_inferior(nombre_objetivo=nombre, dry_run=dry_run)
+        return jsonify(res), 200 if res.get("ok") else 500
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
@@ -348,7 +471,6 @@ def obtener_temporada_actual(fecha=None):
 
 
 def clasificar_objeto_app(app_item):
-    """Genera etiqueta, enfoque y texto adaptado según el tipo de objeto o categoría."""
     cat = (app_item.get("categoria") or "").strip().lower()
     nombre = (app_item.get("nombre") or "Aplicación").strip()
     version = app_item.get("version") or "1.0.0"
@@ -1015,8 +1137,8 @@ def panel_promos():
         )
         filas_html += (
             f"<tr>"
-            f"<td><strong>{cta.get('mote') or cta.get('username')}</strong> <span style='color:#7f889c;font-family:monospace;font-size:12px;'>({cta.get('username')})</span></td>"
-            f"<td style='font-family:monospace;font-size:12.5px;'>{correo if correo else '<span style=\"color:#7f889c;\">Sin correo</span>'}</td>"
+            f"<td><strong>{html.escape(str(cta.get('mote') or cta.get('username')))}</strong> <span style='color:#7f889c;font-family:monospace;font-size:12px;'>({html.escape(str(cta.get('username')))})</span></td>"
+            f"<td style='font-family:monospace;font-size:12.5px;'>{html.escape(correo) if correo else '<span style=\"color:#7f889c;\">Sin correo</span>'}</td>"
             f"<td>{estado_texto}</td>"
             f"</tr>"
         )
@@ -1025,7 +1147,7 @@ def panel_promos():
         filas_html = "<tr><td colspan='3' style='text-align:center;color:#7f889c;padding:22px;'>No hay cuentas registradas todavía.</td></tr>"
 
     aviso_error = (
-        f"<div style='background:rgba(255,42,85,0.14);border:1px solid rgba(255,42,85,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#ff9bb0;font-size:13px;'>Error DB: {error_db}</div>"
+        f"<div style='background:rgba(255,42,85,0.14);border:1px solid rgba(255,42,85,0.45);padding:12px 14px;border-radius:12px;margin-bottom:16px;color:#ff9bb0;font-size:13px;'>Error DB: {html.escape(error_db)}</div>"
         if error_db else ""
     )
 
@@ -1053,39 +1175,20 @@ def panel_promos():
                 background-image:
                     radial-gradient(circle at 18% 12%, rgba(0, 210, 255, 0.08), transparent 36%),
                     radial-gradient(circle at 85% 15%, rgba(168, 85, 247, 0.08), transparent 40%);
-                color: #f4f7fb;
-                margin: 0;
-                padding: 32px 18px 56px 18px;
-                display: flex;
-                justify-content: center;
-                min-height: 100vh;
+                color: #f4f7fb; margin: 0; padding: 32px 18px 56px 18px;
+                display: flex; justify-content: center; min-height: 100vh;
             }}
-            .card {{
-                background: #131620; border: 1px solid #222738; border-radius: 24px;
-                padding: 28px; width: 100%; max-width: 840px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
-            }}
+            .card {{ background: #131620; border: 1px solid #222738; border-radius: 24px; padding: 28px; width: 100%; max-width: 840px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45); }}
             .top-bar {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }}
-            .chip {{
-                font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase;
-                color: #07080c; background: linear-gradient(90deg, #00d2ff, #a855f7); padding: 4px 10px; border-radius: 7px;
-            }}
+            .chip {{ font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase; color: #07080c; background: linear-gradient(90deg, #00d2ff, #a855f7); padding: 4px 10px; border-radius: 7px; }}
             .stats {{ display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: #cbd5e1; }}
             .stat-pill {{ background: #1b1f2d; border: 1px solid #262c40; padding: 5px 11px; border-radius: 999px; font-weight: 700; }}
-            h1 {{
-                margin: 0 0 6px 0; font-size: 26px; font-weight: 900; letter-spacing: -0.4px;
-                background: linear-gradient(90deg, #ffffff, #00d2ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            }}
+            h1 {{ margin: 0 0 6px 0; font-size: 26px; font-weight: 900; letter-spacing: -0.4px; background: linear-gradient(90deg, #ffffff, #00d2ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }}
             p.sub {{ margin: 0 0 22px 0; color: #7f889c; font-size: 14px; }}
             .btn-wrap {{ display: flex; flex-direction: column; gap: 11px; margin-bottom: 18px; }}
             .row {{ display: flex; gap: 12px; flex-wrap: wrap; }}
-            input {{
-                flex: 1; min-width: 220px; padding: 12px 15px; border-radius: 12px;
-                border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px;
-            }}
-            button.send-btn {{
-                padding: 12px 22px; border-radius: 12px; border: none;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff; font-weight: 800; font-size: 14px; cursor: pointer;
-            }}
+            input {{ flex: 1; min-width: 220px; padding: 12px 15px; border-radius: 12px; border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px; }}
+            button.send-btn {{ padding: 12px 22px; border-radius: 12px; border: none; background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff; font-weight: 800; font-size: 14px; cursor: pointer; }}
             .progreso-box {{ display: none; background: #0e1017; border: 1px solid #262d42; border-radius: 14px; padding: 13px 15px; }}
             .progreso-meta {{ display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; gap: 10px; }}
             .progreso-tiempo {{ font-family: 'Consolas', monospace; color: #00d2ff; font-weight: 700; }}
@@ -1781,15 +1884,15 @@ def panel_cuentas():
     filas_tabla = ""
     for user in lista_usuarios:
         username_raw = user[0]
-        correo_rec = user[1] if user[1] else '<span style="color: #ecc94b;">⚠️ Sin correo asignado</span>'
-        mote_txt = user[2] if user[2] else username_raw
+        correo_rec = html.escape(user[1]) if user[1] else '<span style="color: #ecc94b;">⚠️ Sin correo asignado</span>'
+        mote_txt = html.escape(user[2] if user[2] else username_raw)
         estado_txt = user[4] if len(user) > 4 and user[4] else "activa"
         badge_estado = (
             "<span style='color:#fbbf24;font-size:12px;'> • ⏳ Temporal</span>"
             if estado_txt == "eliminada_temporal" else ""
         )
         avatar_html = (
-            f'<img src="{user[3]}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">'
+            f'<img src="{html.escape(user[3])}" style="width:28px;height:28px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;">'
             if user[3] else '👤 '
         )
         btn_extra = (
@@ -1799,7 +1902,7 @@ def panel_cuentas():
         )
         filas_tabla += (
             f"<tr><td>{avatar_html}<strong>{mote_txt}</strong> "
-            f"<small style='color:#9ca3af;'>({username_raw}@diamantaccount.com)</small>{badge_estado}</td>"
+            f"<small style='color:#9ca3af;'>({html.escape(username_raw)}@diamantaccount.com)</small>{badge_estado}</td>"
             f"<td>📧 {correo_rec}</td>"
             f"<td style='white-space:nowrap;'>{btn_extra} "
             f"<button class='btn-acc btn-perm' onclick=\"accionCuenta('{username_raw}', 'permanente')\">Eliminar</button></td></tr>"
@@ -1896,47 +1999,19 @@ def panel_update():
                 color: #f4f7fb; margin: 0; padding: 32px 18px 56px 18px;
                 display: flex; justify-content: center; align-items: center; min-height: 100vh;
             }}
-            .card {{
-                background: #131620; border: 1px solid #222738; border-radius: 24px;
-                padding: 30px; width: 100%; max-width: 560px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
-            }}
+            .card {{ background: #131620; border: 1px solid #222738; border-radius: 24px; padding: 30px; width: 100%; max-width: 560px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48); }}
             .top-row {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }}
-            .chip {{
-                font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase;
-                color: #07080c; background: linear-gradient(90deg, #ff9f1c, #00d2ff); padding: 4px 10px; border-radius: 7px;
-            }}
-            .ver-pill {{
-                font-family: 'Consolas', monospace; font-size: 12px; font-weight: 700; color: #fcd34d;
-                background: rgba(255, 159, 28, 0.12); border: 1px solid rgba(255, 159, 28, 0.3); padding: 4px 10px; border-radius: 999px;
-            }}
-            h2 {{
-                margin: 0 0 6px 0; font-size: 24px; font-weight: 900;
-                background: linear-gradient(90deg, #ffffff, #ff9f1c); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
-            }}
+            .chip {{ font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase; color: #07080c; background: linear-gradient(90deg, #ff9f1c, #00d2ff); padding: 4px 10px; border-radius: 7px; }}
+            .ver-pill {{ font-family: 'Consolas', monospace; font-size: 12px; font-weight: 700; color: #fcd34d; background: rgba(255, 159, 28, 0.12); border: 1px solid rgba(255, 159, 28, 0.3); padding: 4px 10px; border-radius: 999px; }}
+            h2 {{ margin: 0 0 6px 0; font-size: 24px; font-weight: 900; background: linear-gradient(90deg, #ffffff, #ff9f1c); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }}
             p.sub {{ margin: 0 0 18px 0; color: #7f889c; font-size: 13.5px; }}
-            .modo-box {{
-                display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
-                background: #0e1017; padding: 6px; border-radius: 12px; border: 1px solid #222738; margin-bottom: 16px;
-            }}
-            .modo-btn {{
-                padding: 9px 10px; border-radius: 9px; border: none; background: transparent;
-                color: #9aa3b8; font-weight: 700; font-size: 12.5px; cursor: pointer;
-            }}
+            .modo-box {{ display: grid; grid-template-columns: 1fr 1fr; gap: 8px; background: #0e1017; padding: 6px; border-radius: 12px; border: 1px solid #222738; margin-bottom: 16px; }}
+            .modo-btn {{ padding: 9px 10px; border-radius: 9px; border: none; background: transparent; color: #9aa3b8; font-weight: 700; font-size: 12.5px; cursor: pointer; }}
             .modo-btn.active {{ background: #1f263a; color: #fff; }}
-            label {{
-                display: block; font-size: 11px; font-weight: 800; text-transform: uppercase;
-                letter-spacing: 0.8px; color: #9aa3b8; margin-bottom: 6px;
-            }}
-            input {{
-                width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px;
-                border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px;
-            }}
+            label {{ display: block; font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.8px; color: #9aa3b8; margin-bottom: 6px; }}
+            input {{ width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px; border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px; }}
             #fechaProgramadaWrap {{ display: none; }}
-            button.submit-btn {{
-                width: 100%; padding: 13px; border-radius: 12px; border: none;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff;
-                font-weight: 800; font-size: 14.5px; cursor: pointer;
-            }}
+            button.submit-btn {{ width: 100%; padding: 13px; border-radius: 12px; border: none; background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff; font-weight: 800; font-size: 14.5px; cursor: pointer; }}
             button.submit-btn:disabled {{ opacity: 0.6; cursor: not-allowed; }}
             .ota-progress-box {{ display: none; margin-top: 18px; background: #0e1017; border: 1px solid #262d42; border-radius: 14px; padding: 14px; }}
             .ota-meta {{ display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; gap: 10px; }}
@@ -1952,7 +2027,7 @@ def panel_update():
         <div class="card">
             <div class="top-row">
                 <span class="chip">OTA Dispatcher // OS Core</span>
-                <span class="ver-pill">Actual: {version_actual}</span>
+                <span class="ver-pill">Actual: {html.escape(version_actual)}</span>
             </div>
             <h2>Lanzar Update OTA / 1.0.0</h2>
             <p class="sub">Publica de inmediato o deja la 1.0.0 programada para salir sola cuando llegue el reloj.</p>
@@ -2372,7 +2447,7 @@ def _autorizado_para_borrar_app(autor_app, datos, form):
 
 @app.route('/api/apps/subir', methods=['POST'])
 def api_subir_app_diamant_ui():
-    """Endpoint POST para subir aplicaciones desde Diamant UI / Diamant Store"""
+    """Endpoint POST para subir aplicaciones y limpiar automáticamente versiones inferiores."""
     datos = request.get_json(silent=True) or {}
     form = request.form or {}
 
@@ -2424,10 +2499,18 @@ def api_subir_app_diamant_ui():
     if not ok_save:
         return jsonify({"ok": False, "error": payload_or_err}), status_code
 
+    nuevo_id = payload_or_err.get("id") if isinstance(payload_or_err, dict) else None
+    limpieza = limpiar_apps_repetidas_version_inferior(
+        nombre_objetivo=nombre,
+        excluir_id=nuevo_id,
+        dry_run=False
+    )
+
     return jsonify({
         "ok": True,
         "message": "Aplicación publicada en Diamant Store",
         "duplicados_detectados": dup_info["coincidencias_candidato"],
+        "versiones_inferiores_eliminadas": limpieza["eliminadas"],
         "app": payload_or_err
     }), 201
 
@@ -2566,7 +2649,9 @@ def panel_apps():
             .card {{ background:#131620; border:1px solid #222738; border-radius:20px; padding:26px; width:100%; max-width:820px; }}
             h1 {{ margin:0 0 6px 0; font-size:24px; }}
             p {{ margin:0 0 18px 0; color:#94a3b8; font-size:13.5px; }}
-            input {{ width:100%; padding:11px 14px; border-radius:10px; border:1px solid #222738; background:#1b1f2d; color:#fff; margin-bottom:16px; box-sizing:border-box; }}
+            .row {{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }}
+            input {{ flex:1; min-width:220px; padding:11px 14px; border-radius:10px; border:1px solid #222738; background:#1b1f2d; color:#fff; box-sizing:border-box; }}
+            .btn-bot {{ background:linear-gradient(90deg,#0a6ef2,#00d2ff); color:#050912; border:none; padding:11px 16px; border-radius:10px; font-weight:800; cursor:pointer; }}
             table {{ width:100%; border-collapse:collapse; background:#0e1017; border-radius:12px; overflow:hidden; }}
             th, td {{ padding:11px 13px; border-bottom:1px solid #1b2234; text-align:left; font-size:13.5px; }}
             th {{ background:#161925; color:#94a3b8; font-size:11.5px; text-transform:uppercase; }}
@@ -2575,10 +2660,13 @@ def panel_apps():
     </head>
     <body>
         <div class="card">
-            <h1>🗑️ Eliminar Apps en Diamant Cloud</h1>
-            <p>Ingresa tu clave de administrador para borrar apps de PostgreSQL y limpiar su archivo en Cloudinary.</p>
+            <h1>🗑️ Gestionar Apps en Diamant Cloud</h1>
+            <p>Ingresa tu clave de administrador para borrar apps o ejecutar el bot que limpia versiones inferiores repetidas.</p>
             {aviso}
-            <input type="password" id="adminKey" placeholder="Clave de administrador (ADMIN_PASSWORD_UPDATE)">
+            <div class="row">
+                <input type="password" id="adminKey" placeholder="Clave de administrador (ADMIN_PASSWORD_UPDATE)">
+                <button type="button" class="btn-bot" onclick="limpiarRepetidas()">🤖 Limpiar versiones inferiores</button>
+            </div>
             <table>
                 <thead><tr><th>Aplicación</th><th>Categoría</th><th>Autor</th><th>Acción</th></tr></thead>
                 <tbody>{filas}</tbody>
@@ -2597,6 +2685,18 @@ def panel_apps():
                 }});
                 const data = await resp.json();
                 alert(data.message || data.error || 'Listo');
+                if (resp.ok && data.ok) location.reload();
+            }}
+            async function limpiarRepetidas() {{
+                const adminKey = document.getElementById('adminKey').value.trim();
+                if (!adminKey) {{ alert('Ingresa la clave de administrador primero.'); return; }}
+                if (!confirm('¿Eliminar automáticamente las versiones inferiores de apps repetidas?')) return;
+                const resp = await fetch('/api/bot/limpiar_apps', {{
+                    method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
+                    body: JSON.stringify({{ admin_key: adminKey, dry_run: false }})
+                }});
+                const data = await resp.json();
+                alert(data.ok ? `Listo: ${{data.eliminadas_count}} app(s) inferior(es) eliminada(s).` : (data.error || 'Error'));
                 if (resp.ok && data.ok) location.reload();
             }}
         </script>
@@ -2619,7 +2719,8 @@ def pagina_web():
         print(f"Error cargando apps en página principal: {e}")
 
     usuario_logueado = session.get('usuario')
-    return render_template('tienda.html', aplicaciones=apps, usuario=usuario_logueado)
+    aviso_duplicado = session.pop('aviso_duplicado', None)
+    return render_template('tienda.html', aplicaciones=apps, usuario=usuario_logueado, aviso_duplicado=aviso_duplicado)
 
 
 @app.route('/app/<int:app_id>', methods=['GET'])
@@ -2637,16 +2738,21 @@ def detalle_app_web(app_id):
     if not app_data:
         return "<h3>Aplicación no encontrada en Diamant Shop.</h3>", 404
 
-    descripcion = app_data['descripcion'] or "Sin descripción proporcionada."
-    pagina_web_url = app_data['pagina_web'] or ""
-    boton_web = f'<a href="{pagina_web_url}" target="_blank" class="btn btn-web">🌐 Visitar Página Oficial</a>' if pagina_web_url else ''
+    nombre_safe = html.escape(str(app_data['nombre'] or ''))
+    version_safe = html.escape(str(app_data['version'] or ''))
+    cat_safe = html.escape(str(app_data['categoria'] or 'General'))
+    autor_safe = html.escape(str(app_data['autor'] or ''))
+    descripcion = html.escape(app_data['descripcion'] or "Sin descripción proporcionada.")
+    pagina_web_url = (app_data['pagina_web'] or "").strip()
+    boton_web = f'<a href="{html.escape(pagina_web_url)}" target="_blank" rel="noopener" class="btn btn-web">🌐 Visitar Página Oficial</a>' if pagina_web_url.startswith(("http://", "https://")) else ''
+    url_descarga = html.escape(app_data['url_descarga'] or '#')
 
     return f'''
     <!DOCTYPE html>
     <html>
     <head>
         <meta charset="UTF-8">
-        <title>{app_data['nombre']} - Diamant Shop</title>
+        <title>{nombre_safe} - Diamant Shop</title>
         <style>
             body {{ font-family: 'Segoe UI', sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 40px 20px; display: flex; justify-content: center; }}
             .card {{ background: #1e293b; border-radius: 20px; padding: 35px; max-width: 680px; width: 100%; border: 1px solid #334155; box-shadow: 0 15px 35px rgba(0,0,0,0.4); }}
@@ -2663,13 +2769,13 @@ def detalle_app_web(app_id):
     </head>
     <body>
         <div class="card">
-            <span class="badge">{app_data['categoria'] or 'General'}</span>
-            <h1>{app_data['nombre']} <span style="font-size:16px; color:#94a3b8;">v{app_data['version']}</span></h1>
-            <div class="meta">Desarrollado por <strong>@{app_data['autor']}</strong> • Publicado en Diamant Shop</div>
+            <span class="badge">{cat_safe}</span>
+            <h1>{nombre_safe} <span style="font-size:16px; color:#94a3b8;">v{version_safe}</span></h1>
+            <div class="meta">Desarrollado por <strong>@{autor_safe}</strong> • Publicado en Diamant Shop</div>
             <h3>📝 Acerca de esta aplicación</h3>
             <div class="desc-box">{descripcion}</div>
             <div class="actions">
-                <a href="{app_data['url_descarga']}" class="btn btn-dl">⬇️ Descargar Código (.cs)</a>
+                <a href="{url_descarga}" class="btn btn-dl">⬇️ Descargar Código (.cs)</a>
                 {boton_web}
                 <a href="/" class="btn btn-back">← Volver a la Tienda</a>
             </div>
@@ -2768,10 +2874,21 @@ def subir_app():
         autor=autor,
     )
     if ok_save:
+        nuevo_id = resultado_or_err.get("id") if isinstance(resultado_or_err, dict) else None
+        limpieza = limpiar_apps_repetidas_version_inferior(
+            nombre_objetivo=nombre,
+            excluir_id=nuevo_id,
+            dry_run=False
+        )
+        avisos = []
         if dup_info["coincidencias_candidato"]:
-            session['aviso_duplicado'] = f"Se detectaron {len(dup_info['coincidencias_candidato'])} coincidencia(s) previa(s) para '{nombre}'."
+            avisos.append(f"Se detectaron {len(dup_info['coincidencias_candidato'])} coincidencia(s) previa(s) para '{nombre}'.")
+        if limpieza["eliminadas_count"] > 0:
+            avisos.append(f"Bot limpió {limpieza['eliminadas_count']} versión(es) inferior(es) de '{nombre}'.")
+        if avisos:
+            session['aviso_duplicado'] = " ".join(avisos)
         return redirect(url_for('pagina_web'))
-    return f"<h3>{resultado_or_err}</h3>"
+    return f"<h3>{html.escape(str(resultado_or_err))}</h3>"
 
 
 @app.route('/eliminar/<int:app_id>')
