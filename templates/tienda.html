@@ -22,9 +22,7 @@
             --ota-color: #ff9f1c;
         }
 
-        * {
-            box-sizing: border-box;
-        }
+        * { box-sizing: border-box; }
 
         body {
             font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
@@ -39,7 +37,6 @@
             min-height: 100vh;
         }
 
-        /* 🗺️ BARRA DE NAVEGACIÓN SUPERIOR */
         nav {
             background-color: rgba(11, 13, 20, 0.84);
             backdrop-filter: blur(14px);
@@ -82,17 +79,9 @@
             border-radius: 6px;
         }
 
-        .logo span {
-            color: var(--text-main);
-            font-weight: 500;
-        }
+        .logo span { color: var(--text-main); font-weight: 500; }
 
-        .nav-right {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-            flex-wrap: wrap;
-        }
+        .nav-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
         .nav-tabs {
             display: flex;
@@ -120,26 +109,13 @@
             gap: 6px;
         }
 
-        .tab-btn:hover, .nav-link-pill:hover {
-            color: var(--text-main);
-            background-color: rgba(255, 255, 255, 0.06);
-        }
-
-        .tab-btn.active {
-            color: #07080c;
-            background: linear-gradient(90deg, var(--primary), #6ee7ff);
-            box-shadow: 0 2px 14px rgba(0, 210, 255, 0.32);
-        }
+        .tab-btn:hover, .nav-link-pill:hover { color: var(--text-main); background-color: rgba(255, 255, 255, 0.06); }
+        .tab-btn.active { color: #07080c; background: linear-gradient(90deg, var(--primary), #6ee7ff); box-shadow: 0 2px 14px rgba(0, 210, 255, 0.32); }
 
         .nav-link-pill {
             border: 1px solid rgba(168, 85, 247, 0.35);
             background: rgba(168, 85, 247, 0.1);
             color: #d8b4fe;
-        }
-
-        .nav-link-pill:hover {
-            background: rgba(168, 85, 247, 0.22);
-            color: #ffffff;
         }
 
         .user-badge {
@@ -152,23 +128,20 @@
             border-radius: 999px;
         }
 
-        .logout-link {
-            color: var(--text-muted);
-            text-decoration: none;
-            font-size: 13px;
+        .logout-link { color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 600; }
+        .logout-link:hover { color: var(--danger); }
+
+        .main-container { max-width: 1240px; margin: 34px auto 60px auto; padding: 0 22px; }
+
+        .notice-banner {
+            background: rgba(0, 210, 255, 0.1);
+            border: 1px solid rgba(0, 210, 255, 0.35);
+            color: #bae6fd;
+            padding: 12px 16px;
+            border-radius: 14px;
+            margin-bottom: 20px;
+            font-size: 13.5px;
             font-weight: 600;
-            transition: color 0.2s;
-        }
-
-        .logout-link:hover {
-            color: var(--danger);
-        }
-
-        /* 📦 CONTENEDOR PRINCIPAL */
-        .main-container {
-            max-width: 1240px;
-            margin: 34px auto 60px auto;
-            padding: 0 22px;
         }
 
         .header-section {
@@ -190,11 +163,7 @@
             -webkit-text-fill-color: transparent;
         }
 
-        .sub {
-            color: var(--text-muted);
-            font-size: 14.5px;
-            margin: 0;
-        }
+        .sub { color: var(--text-muted); font-size: 14.5px; margin: 0; }
 
         .live-status {
             display: inline-flex;
@@ -218,32 +187,15 @@
             animation: pulseDot 1.8s infinite;
         }
 
-        /* ⚡ CARRUSEL PROMOCIONAL CON PERSONALIDAD */
         .promo-carousel {
             position: relative;
             border-radius: 24px;
             padding: 28px 30px;
             margin-bottom: 28px;
             overflow: hidden;
-            background:
-                linear-gradient(125deg, rgba(0, 210, 255, 0.15) 0%, rgba(19, 22, 32, 0.96) 46%, rgba(168, 85, 247, 0.16) 100%);
+            background: linear-gradient(125deg, rgba(0, 210, 255, 0.15) 0%, rgba(19, 22, 32, 0.96) 46%, rgba(168, 85, 247, 0.16) 100%);
             border: 1px solid rgba(0, 210, 255, 0.28);
             box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        }
-
-        .promo-carousel::before {
-            content: "";
-            position: absolute;
-            inset: 0;
-            background-image: repeating-linear-gradient(
-                to bottom,
-                rgba(255, 255, 255, 0.025) 0px,
-                rgba(255, 255, 255, 0.025) 1px,
-                transparent 1px,
-                transparent 4px
-            );
-            pointer-events: none;
-            opacity: 0.45;
         }
 
         .promo-glow-orb {
@@ -257,32 +209,11 @@
             pointer-events: none;
         }
 
-        .promo-inner {
-            position: relative;
-            z-index: 2;
-            transition: opacity 0.25s ease, transform 0.25s ease;
-        }
+        .promo-inner { position: relative; z-index: 2; transition: opacity 0.25s ease, transform 0.25s ease; }
+        .promo-inner.switching { opacity: 0.2; transform: translateY(4px); }
 
-        .promo-inner.switching {
-            opacity: 0.2;
-            transform: translateY(4px);
-        }
-
-        .promo-top-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 12px;
-            margin-bottom: 14px;
-            flex-wrap: wrap;
-        }
-
-        .promo-meta-left {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
+        .promo-top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
+        .promo-meta-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 
         .promo-tag {
             display: inline-flex;
@@ -319,35 +250,10 @@
             border: 1px solid var(--border);
         }
 
-        .promo-content {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 24px;
-            flex-wrap: wrap;
-        }
-
-        .promo-title {
-            margin: 0 0 8px 0;
-            font-size: 26px;
-            font-weight: 900;
-            letter-spacing: -0.4px;
-            color: #ffffff;
-        }
-
-        .promo-subtitle {
-            margin: 0;
-            font-size: 14.5px;
-            color: #b8c2d4;
-            max-width: 710px;
-            line-height: 1.55;
-        }
-
-        .promo-actions {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
+        .promo-content { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
+        .promo-title { margin: 0 0 8px 0; font-size: 26px; font-weight: 900; letter-spacing: -0.4px; color: #ffffff; }
+        .promo-subtitle { margin: 0; font-size: 14.5px; color: #b8c2d4; max-width: 710px; line-height: 1.55; }
+        .promo-actions { display: flex; align-items: center; gap: 10px; }
 
         .promo-btn {
             background: linear-gradient(90deg, var(--primary-deep), var(--primary));
@@ -358,13 +264,6 @@
             font-size: 13px;
             font-weight: 800;
             cursor: pointer;
-            box-shadow: 0 6px 18px rgba(0, 210, 255, 0.28);
-            transition: transform 0.16s ease, box-shadow 0.2s ease;
-        }
-
-        .promo-btn:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 10px 24px rgba(0, 210, 255, 0.42);
         }
 
         .promo-nav-btn {
@@ -377,99 +276,19 @@
             font-size: 17px;
             font-weight: bold;
             cursor: pointer;
-            transition: all 0.2s ease;
         }
 
-        .promo-nav-btn:hover {
-            background-color: rgba(0, 210, 255, 0.18);
-            border-color: var(--primary);
-        }
+        .promo-footer { position: relative; z-index: 2; margin-top: 20px; display: flex; align-items: center; gap: 16px; }
+        .promo-progress-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.09); border-radius: 999px; overflow: hidden; }
+        .promo-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.12s linear; }
+        .promo-dots { display: flex; gap: 7px; align-items: center; }
+        .promo-dot { width: 9px; height: 9px; border-radius: 50%; background-color: rgba(255, 255, 255, 0.22); border: none; padding: 0; cursor: pointer; }
+        .promo-dot.active { width: 26px; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
 
-        .promo-footer {
-            position: relative;
-            z-index: 2;
-            margin-top: 20px;
-            display: flex;
-            align-items: center;
-            gap: 16px;
-        }
+        .store-toolbar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
+        .store-search-input { flex: 1; min-width: 240px; padding: 12px 16px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 13px; color: var(--text-main); font-size: 14px; }
+        .store-filter-select { width: 210px; padding: 12px 14px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 13px; color: var(--text-main); font-size: 13.5px; font-weight: 600; }
 
-        .promo-progress-track {
-            flex: 1;
-            height: 4px;
-            background: rgba(255, 255, 255, 0.09);
-            border-radius: 999px;
-            overflow: hidden;
-        }
-
-        .promo-progress-fill {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, var(--primary), var(--accent));
-            transition: width 0.12s linear;
-        }
-
-        .promo-dots {
-            display: flex;
-            gap: 7px;
-            align-items: center;
-        }
-
-        .promo-dot {
-            width: 9px;
-            height: 9px;
-            border-radius: 50%;
-            background-color: rgba(255, 255, 255, 0.22);
-            border: none;
-            padding: 0;
-            cursor: pointer;
-            transition: all 0.22s ease;
-        }
-
-        .promo-dot.active {
-            width: 26px;
-            border-radius: 999px;
-            background: linear-gradient(90deg, var(--primary), var(--accent));
-        }
-
-        /* 🔎 BARRA DE BÚSQUEDA Y FILTRO */
-        .store-toolbar {
-            display: flex;
-            gap: 12px;
-            margin-bottom: 24px;
-            flex-wrap: wrap;
-        }
-
-        .store-search-input {
-            flex: 1;
-            min-width: 240px;
-            padding: 12px 16px;
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 13px;
-            color: var(--text-main);
-            font-size: 14px;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .store-search-input:focus, .store-filter-select:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
-        }
-
-        .store-filter-select {
-            width: 210px;
-            padding: 12px 14px;
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 13px;
-            color: var(--text-main);
-            font-size: 13.5px;
-            font-weight: 600;
-        }
-
-        /* 📦 PANEL EXCLUSIVO MONITOR OTA */
         .ota-monitor-card {
             background: linear-gradient(125deg, rgba(255, 159, 28, 0.12), rgba(19, 22, 32, 0.92));
             border: 1px solid rgba(255, 159, 28, 0.3);
@@ -483,43 +302,11 @@
             gap: 14px;
         }
 
-        .ota-info-layout {
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
+        .ota-info-layout { display: flex; align-items: center; gap: 15px; }
+        .ota-icon-badge { width: 46px; height: 46px; background-color: rgba(255, 159, 28, 0.16); border: 1px solid rgba(255, 159, 28, 0.35); color: var(--ota-color); font-size: 13px; display: flex; align-items: center; justify-content: center; border-radius: 13px; font-weight: 900; }
+        .ota-server-tag { background-color: rgba(0, 0, 0, 0.35); padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-family: 'Consolas', monospace; color: #fcd34d; border: 1px solid rgba(255, 159, 28, 0.25); }
 
-        .ota-icon-badge {
-            width: 46px;
-            height: 46px;
-            background-color: rgba(255, 159, 28, 0.16);
-            border: 1px solid rgba(255, 159, 28, 0.35);
-            color: var(--ota-color);
-            font-size: 13px;
-            letter-spacing: 0.6px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            border-radius: 13px;
-            font-weight: 900;
-        }
-
-        .ota-server-tag {
-            background-color: rgba(0, 0, 0, 0.35);
-            padding: 8px 13px;
-            border-radius: 10px;
-            font-size: 12.5px;
-            font-family: 'Consolas', monospace;
-            color: #fcd34d;
-            border: 1px solid rgba(255, 159, 28, 0.25);
-        }
-
-        /* 🛍️ VISTA TIENDA: GRID DE APLICACIONES */
-        .store-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fill, minmax(315px, 1fr));
-            gap: 20px;
-        }
+        .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 20px; }
 
         .app-card {
             background-color: var(--bg-card);
@@ -529,439 +316,65 @@
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            position: relative;
-            transition: transform 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+            transition: transform 0.22s ease, border-color 0.22s ease;
         }
 
-        .app-card:hover {
-            transform: translateY(-5px);
-            border-color: rgba(0, 210, 255, 0.45);
-            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.42), 0 0 24px rgba(0, 210, 255, 0.08);
-        }
+        .app-card:hover { transform: translateY(-5px); border-color: rgba(0, 210, 255, 0.45); }
 
-        .card-top {
-            display: flex;
-            gap: 15px;
-            margin-bottom: 14px;
-        }
+        .card-top { display: flex; gap: 15px; margin-bottom: 14px; }
+        .app-icon { width: 54px; height: 54px; background: linear-gradient(135deg, var(--primary-deep), var(--primary), var(--accent)); border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: #ffffff; flex-shrink: 0; }
+        .app-title { font-size: 17px; font-weight: 800; margin: 0 0 3px 0; }
+        .app-title a { color: var(--text-main); text-decoration: none; }
+        .app-meta { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
+        .badge { background-color: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #cbd5e1; }
+        .version { color: var(--success); font-size: 12px; font-weight: 800; font-family: 'Consolas', monospace; }
+        .app-desc { color: #9aa3b8; font-size: 13.5px; line-height: 1.52; margin: 0 0 18px 0; flex-grow: 1; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+        .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
-        .app-icon {
-            width: 54px;
-            height: 54px;
-            background: linear-gradient(135deg, var(--primary-deep), var(--primary), var(--accent));
-            border-radius: 15px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 22px;
-            font-weight: 900;
-            color: #ffffff;
-            box-shadow: 0 6px 16px rgba(10, 110, 242, 0.28);
-            flex-shrink: 0;
-        }
+        .download-btn { flex-grow: 1; background-color: var(--bg-input); color: var(--text-main); text-decoration: none; text-align: center; padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.06); }
+        .btn-secondary { background-color: rgba(255, 255, 255, 0.05); color: #cbd5e1; text-decoration: none; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; text-align: center; border: 1px solid rgba(255, 255, 255, 0.06); }
+        .btn-delete { background-color: rgba(255, 42, 85, 0.12); color: var(--danger); text-decoration: none; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; border: 1px solid rgba(255, 42, 85, 0.25); }
 
-        .app-info {
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-        }
+        .ide-container { display: grid; grid-template-columns: 335px 1fr; gap: 28px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px; padding: 28px; }
+        .ide-sidebar { border-right: 1px solid var(--border); padding-right: 22px; display: flex; flex-direction: column; justify-content: space-between; }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-size: 11px; font-weight: 800; color: var(--text-muted); margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.9px; }
+        input, select, textarea { width: 100%; padding: 11px 14px; background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; color: var(--text-main); font-size: 13.5px; }
+        .code-editor { font-family: 'Consolas', 'Courier New', monospace; background-color: #05070c; color: #22ff88; border: 1px solid #1e2638; padding: 20px; border-radius: 14px; height: 520px; resize: none; font-size: 14px; line-height: 1.6; }
+        .submit-btn { background: linear-gradient(90deg, var(--primary-deep), var(--primary)); color: white; border: none; padding: 14px; width: 100%; border-radius: 12px; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-top: 10px; }
 
-        .app-title {
-            font-size: 17px;
-            font-weight: 800;
-            margin: 0 0 3px 0;
-        }
+        .account-panel-card { max-width: 820px; margin: 0 auto; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px; padding: 30px; }
+        .account-status-box { background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.65; }
+        .account-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+        .btn-warn-temp { background-color: rgba(255, 159, 28, 0.15); color: var(--ota-color); border: 1px solid rgba(255, 159, 28, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .btn-danger-perm { background-color: rgba(255, 42, 85, 0.15); color: var(--danger); border: 1px solid rgba(255, 42, 85, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
+        .btn-ok-act { background-color: rgba(0, 230, 118, 0.15); color: var(--success); border: 1px solid rgba(0, 230, 118, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
 
-        .app-title a {
-            color: var(--text-main);
-            text-decoration: none;
-            transition: color 0.2s;
-        }
+        .suspect-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
+        .suspect-toolbar input { flex: 1; min-width: 220px; }
+        .suspect-table { width: 100%; border-collapse: collapse; background: var(--bg-surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
+        .suspect-table th, .suspect-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
+        .suspect-table th { background: #161925; color: var(--text-muted); text-transform: uppercase; font-size: 11px; }
+        .reason-pill { display: inline-block; background: rgba(255, 159, 28, 0.14); color: #fcd34d; border: 1px solid rgba(255, 159, 28, 0.35); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-right: 4px; }
 
-        .app-title a:hover {
-            color: var(--primary);
-        }
+        .account-feedback { margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 13px; display: none; }
+        .auth-box { background: var(--bg-card); border: 1px solid var(--border); padding: 35px; border-radius: 24px; max-width: 410px; margin: 50px auto; text-align: center; }
+        .auth-btn-register { background: none; border: none; color: var(--primary); cursor: pointer; font-size: 13.5px; font-weight: 700; margin-top: 15px; }
+        .hidden { display: none !important; }
+        .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-muted); border: 2px dashed var(--border); border-radius: 20px; }
 
-        .app-meta {
-            display: flex;
-            align-items: center;
-            gap: 7px;
-            margin-top: 2px;
-        }
+        .cyber-modal-overlay { position: fixed; inset: 0; background-color: rgba(4, 5, 10, 0.86); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
+        .cyber-modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .cyber-modal { background-color: #14060b; border: 2px solid var(--danger); box-shadow: 0 0 36px var(--danger-glow); border-radius: 20px; width: 90%; max-width: 600px; padding: 28px; }
+        .cyber-header { display: flex; align-items: center; gap: 12px; color: var(--danger); font-size: 19px; font-weight: 900; margin-bottom: 14px; text-transform: uppercase; }
+        .cyber-body-text { color: #e5e7eb; font-size: 14px; margin-bottom: 18px; line-height: 1.55; }
+        .cyber-console { font-family: 'Consolas', 'Courier New', monospace; background-color: #050204; border-left: 4px solid var(--danger); color: #ffb3c1; padding: 15px; border-radius: 10px; font-size: 13px; line-height: 1.6; overflow-x: auto; max-height: 200px; white-space: pre-wrap; margin-bottom: 22px; }
+        .cyber-btn { background-color: var(--danger); color: white; border: none; padding: 11px 22px; font-size: 13.5px; font-weight: 800; border-radius: 10px; cursor: pointer; float: right; }
 
-        .badge {
-            background-color: rgba(255, 255, 255, 0.07);
-            border: 1px solid rgba(255, 255, 255, 0.08);
-            padding: 2px 8px;
-            border-radius: 6px;
-            font-size: 11px;
-            font-weight: 600;
-            color: #cbd5e1;
-        }
-
-        .version {
-            color: var(--success);
-            font-size: 12px;
-            font-weight: 800;
-            font-family: 'Consolas', monospace;
-        }
-
-        .app-desc {
-            color: #9aa3b8;
-            font-size: 13.5px;
-            line-height: 1.52;
-            margin: 0 0 18px 0;
-            flex-grow: 1;
-            display: -webkit-box;
-            -webkit-line-clamp: 3;
-            -webkit-box-orient: vertical;
-            overflow: hidden;
-        }
-
-        .card-actions {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-        }
-
-        .download-btn {
-            flex-grow: 1;
-            background-color: var(--bg-input);
-            color: var(--text-main);
-            text-decoration: none;
-            text-align: center;
-            padding: 10px 14px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 700;
-            transition: all 0.2s;
-            border: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .download-btn:hover:not(:disabled) {
-            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
-            border-color: transparent;
-            box-shadow: 0 6px 16px rgba(0, 210, 255, 0.25);
-        }
-
-        .btn-secondary {
-            background-color: rgba(255, 255, 255, 0.05);
-            color: #cbd5e1;
-            text-decoration: none;
-            padding: 10px 12px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 700;
-            text-align: center;
-            transition: all 0.2s;
-            border: 1px solid rgba(255, 255, 255, 0.06);
-        }
-
-        .btn-secondary:hover {
-            background-color: rgba(255, 255, 255, 0.12);
-            color: #ffffff;
-        }
-
-        .btn-delete {
-            background-color: rgba(255, 42, 85, 0.12);
-            color: var(--danger);
-            text-decoration: none;
-            padding: 10px 12px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 800;
-            text-align: center;
-            border: 1px solid rgba(255, 42, 85, 0.25);
-            transition: all 0.2s;
-        }
-
-        .btn-delete:hover {
-            background-color: var(--danger);
-            color: #ffffff;
-        }
-
-        /* 🖥️ SECCIÓN IDE PROGRAMADOR EN LA NUBE */
-        .ide-container {
-            display: grid;
-            grid-template-columns: 335px 1fr;
-            gap: 28px;
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 28px;
-            box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35);
-        }
-
-        .ide-sidebar {
-            border-right: 1px solid var(--border);
-            padding-right: 22px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-        }
-
-        .form-group {
-            margin-bottom: 16px;
-        }
-
-        label {
-            display: block;
-            font-size: 11px;
-            font-weight: 800;
-            color: var(--text-muted);
-            margin-bottom: 7px;
-            text-transform: uppercase;
-            letter-spacing: 0.9px;
-        }
-
-        input, select, textarea {
-            width: 100%;
-            padding: 11px 14px;
-            background-color: var(--bg-input);
-            border: 1px solid var(--border);
-            border-radius: 12px;
-            color: var(--text-main);
-            font-size: 13.5px;
-            transition: all 0.2s ease;
-        }
-
-        input:focus, select:focus, textarea:focus {
-            outline: none;
-            border-color: var(--primary);
-            box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.18);
-        }
-
-        .code-editor {
-            font-family: 'Consolas', 'Courier New', monospace;
-            background-color: #05070c;
-            color: #22ff88;
-            border: 1px solid #1e2638;
-            padding: 20px;
-            border-radius: 14px;
-            height: 520px;
-            resize: none;
-            font-size: 14px;
-            line-height: 1.6;
-        }
-
-        .code-editor:focus {
-            border-color: var(--success);
-            box-shadow: 0 0 0 3px rgba(0, 230, 118, 0.15);
-        }
-
-        .submit-btn {
-            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
-            color: white;
-            border: none;
-            padding: 14px;
-            width: 100%;
-            border-radius: 12px;
-            font-size: 14.5px;
-            font-weight: 800;
-            cursor: pointer;
-            transition: all 0.2s ease;
-            margin-top: 10px;
-        }
-
-        .submit-btn:hover {
-            transform: translateY(-1px);
-            box-shadow: 0 6px 20px rgba(0, 210, 255, 0.35);
-        }
-
-        /* 🔐 GESTIÓN DE CUENTAS EN LA NUBE */
-        .account-panel-card {
-            max-width: 620px;
-            margin: 0 auto;
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 24px;
-            padding: 30px;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38);
-        }
-
-        .account-status-box {
-            background-color: var(--bg-input);
-            border: 1px solid var(--border);
-            border-radius: 14px;
-            padding: 16px;
-            margin-bottom: 22px;
-            font-size: 13.5px;
-            line-height: 1.65;
-        }
-
-        .account-actions-row {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-            margin-top: 12px;
-        }
-
-        .btn-warn-temp {
-            background-color: rgba(255, 159, 28, 0.15);
-            color: var(--ota-color);
-            border: 1px solid rgba(255, 159, 28, 0.4);
-            padding: 13px;
-            border-radius: 12px;
-            font-size: 13.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .btn-warn-temp:hover {
-            background-color: var(--ota-color);
-            color: #07080c;
-        }
-
-        .btn-danger-perm {
-            background-color: rgba(255, 42, 85, 0.15);
-            color: var(--danger);
-            border: 1px solid rgba(255, 42, 85, 0.4);
-            padding: 13px;
-            border-radius: 12px;
-            font-size: 13.5px;
-            font-weight: 700;
-            cursor: pointer;
-            transition: all 0.2s ease;
-        }
-
-        .btn-danger-perm:hover {
-            background-color: var(--danger);
-            color: #ffffff;
-        }
-
-        .account-feedback {
-            margin-top: 16px;
-            padding: 12px 14px;
-            border-radius: 12px;
-            font-size: 13px;
-            display: none;
-        }
-
-        .auth-box {
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            padding: 35px;
-            border-radius: 24px;
-            max-width: 410px;
-            margin: 50px auto;
-            text-align: center;
-            box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-        }
-
-        .auth-btn-register {
-            background: none;
-            border: none;
-            color: var(--primary);
-            cursor: pointer;
-            font-size: 13.5px;
-            font-weight: 700;
-            margin-top: 15px;
-        }
-
-        .hidden {
-            display: none !important;
-        }
-
-        .empty-state {
-            grid-column: 1 / -1;
-            text-align: center;
-            padding: 60px 20px;
-            color: var(--text-muted);
-            border: 2px dashed var(--border);
-            border-radius: 20px;
-        }
-
-        /* 🚨 MODAL DE COMPILACIÓN CYBERPUNK */
-        .cyber-modal-overlay {
-            position: fixed;
-            inset: 0;
-            background-color: rgba(4, 5, 10, 0.86);
-            backdrop-filter: blur(8px);
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            z-index: 1000;
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity 0.25s ease;
-        }
-
-        .cyber-modal-overlay.active {
-            opacity: 1;
-            pointer-events: auto;
-        }
-
-        .cyber-modal {
-            background-color: #14060b;
-            border: 2px solid var(--danger);
-            box-shadow: 0 0 36px var(--danger-glow);
-            border-radius: 20px;
-            width: 90%;
-            max-width: 600px;
-            padding: 28px;
-        }
-
-        .cyber-header {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            color: var(--danger);
-            font-size: 19px;
-            font-weight: 900;
-            margin-bottom: 14px;
-            text-transform: uppercase;
-        }
-
-        .cyber-body-text {
-            color: #e5e7eb;
-            font-size: 14px;
-            margin-bottom: 18px;
-            line-height: 1.55;
-        }
-
-        .cyber-console {
-            font-family: 'Consolas', 'Courier New', monospace;
-            background-color: #050204;
-            border-left: 4px solid var(--danger);
-            color: #ffb3c1;
-            padding: 15px;
-            border-radius: 10px;
-            font-size: 13px;
-            line-height: 1.6;
-            overflow-x: auto;
-            max-height: 200px;
-            white-space: pre-wrap;
-            margin-bottom: 22px;
-        }
-
-        .cyber-btn {
-            background-color: var(--danger);
-            color: white;
-            border: none;
-            padding: 11px 22px;
-            font-size: 13.5px;
-            font-weight: 800;
-            border-radius: 10px;
-            cursor: pointer;
-            float: right;
-        }
-
-        @keyframes pulseDot {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.25); opacity: 0.65; }
-        }
-
+        @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.65; } }
         @media (max-width: 880px) {
-            .ide-container {
-                grid-template-columns: 1fr;
-            }
-            .ide-sidebar {
-                border-right: none;
-                border-bottom: 1px solid var(--border);
-                padding-right: 0;
-                padding-bottom: 20px;
-            }
+            .ide-container { grid-template-columns: 1fr; }
+            .ide-sidebar { border-right: none; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 20px; }
         }
     </style>
 </head>
@@ -969,9 +382,7 @@
 
     <div id="errorModalOverlay" class="cyber-modal-overlay">
         <div class="cyber-modal">
-            <div class="cyber-header">
-                <span>⚠️ Diamant OS Cloud Reviewer</span>
-            </div>
+            <div class="cyber-header"><span>⚠️ Diamant OS Cloud Reviewer</span></div>
             <p class="cyber-body-text">Se ha interceptado un error de sintaxis crítica al procesar tu código fuente. El motor de compilación en la nube ha detenido la subida de manera preventiva:</p>
             <div id="errorConsoleMessage" class="cyber-console">Error al parsear el árbol de sintaxis de C#.</div>
             <button class="cyber-btn" onclick="closeErrorModal()">Regresar al Editor</button>
@@ -990,12 +401,23 @@
                     <button class="tab-btn" onclick="switchTab('developer', this)">🛠️ Consola Dev</button>
                     {% if usuario %}
                         <button class="tab-btn" onclick="switchTab('cuentas', this)">🔐 Cuentas</button>
+                        <button class="tab-btn" onclick="switchTab('sospechosas', this)">🕵️ Sospechosas</button>
                     {% endif %}
                 </div>
+                <a href="/lanzamiento" class="nav-link-pill">💎 Estreno 1.0.0</a>
+                {% if usuario %}
+                    <span class="user-badge">@{{ usuario }}</span>
+                    <a href="/logout" class="logout-link">Salir</a>
+                {% endif %}
+            </div>
         </div>
     </nav>
 
     <div class="main-container">
+        {% if aviso_duplicado %}
+        <div class="notice-banner">🤖 {{ aviso_duplicado }}</div>
+        {% endif %}
+
         <div id="view-tienda">
             <div class="header-section">
                 <div>
@@ -1008,7 +430,6 @@
                 </div>
             </div>
 
-            <!-- ⚡ CARRUSEL PROMOCIONAL CON VIBRA DE SISTEMA -->
             <div id="promoCarousel" class="promo-carousel" onmouseenter="pausarAutoPromo(true)" onmouseleave="pausarAutoPromo(false)">
                 <div class="promo-glow-orb"></div>
                 <div id="promoInner" class="promo-inner">
@@ -1032,9 +453,7 @@
                     </div>
                 </div>
                 <div class="promo-footer">
-                    <div class="promo-progress-track">
-                        <div id="promoProgressFill" class="promo-progress-fill"></div>
-                    </div>
+                    <div class="promo-progress-track"><div id="promoProgressFill" class="promo-progress-fill"></div></div>
                     <div id="promoDots" class="promo-dots"></div>
                 </div>
             </div>
@@ -1050,12 +469,11 @@
                 </div>
                 <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
                     <span class="ota-server-tag">GET /version.txt</span>
-                    <a href="/update.zip" class="download-btn" style="background-color: rgba(255,159,28,0.16); color: var(--ota-color); border: 1px solid rgba(255,159,28,0.35);">📥 Descargar update.zip</a>
+                    <a href="/update.zip" download class="download-btn" style="background-color: rgba(255,159,28,0.16); color: var(--ota-color); border: 1px solid rgba(255,159,28,0.35);">📥 Descargar update.zip</a>
                 </div>
             </div>
             {% endif %}
 
-            <!-- 🔎 BUSCADOR Y FILTRO -->
             <div class="store-toolbar">
                 <input type="text" id="buscarAppInput" class="store-search-input" placeholder="Buscar app, autor, versión o función..." oninput="filtrarTienda()">
                 <select id="filtroCategoriaSelect" class="store-filter-select" onchange="filtrarTienda()">
@@ -1073,9 +491,7 @@
                         <div class="card-top">
                             <div class="app-icon">{{ app.nombre[0] | upper }}</div>
                             <div class="app-info">
-                                <h3 class="app-title">
-                                    <a href="/app/{{ app.id }}">{{ app.nombre }}</a>
-                                </h3>
+                                <h3 class="app-title"><a href="/app/{{ app.id }}">{{ app.nombre }}</a></h3>
                                 <div class="app-meta">
                                     <span class="badge">{{ app.categoria }}</span>
                                     <span class="version">v{{ app.version }}</span>
@@ -1087,17 +503,14 @@
                     </div>
                     <div class="card-actions">
                         {% if app.url_descarga and not app.url_descarga.startswith('error') %}
-                            <a href="{{ app.url_descarga }}" class="download-btn" target="_blank">📥 Descargar</a>
+                            <a href="{{ app.url_descarga }}" class="download-btn" target="_blank" rel="noopener">📥 Descargar</a>
                         {% else %}
                             <button class="download-btn" style="opacity: 0.6; cursor: not-allowed;" disabled>✓ En sistema</button>
                         {% endif %}
-
-                        <a href="/app/{{ app.id }}" class="btn-secondary" title="Ver ficha y descripción completa">📄 Ficha</a>
-
+                        <a href="/app/{{ app.id }}" class="btn-secondary">📄 Ficha</a>
                         {% if app.pagina_web %}
-                            <a href="{{ app.pagina_web }}" class="btn-secondary" target="_blank" title="Visitar página oficial">🌐 Web</a>
+                            <a href="{{ app.pagina_web }}" class="btn-secondary" target="_blank" rel="noopener">🌐 Web</a>
                         {% endif %}
-
                         {% if usuario == app.autor %}
                             <a href="/eliminar/{{ app.id }}" class="btn-delete" title="Eliminar Software">🗑️</a>
                         {% endif %}
@@ -1118,12 +531,8 @@
                     <h2 style="margin-top: 0; font-size: 24px;">ID de Ingeniero Diamant</h2>
                     <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 25px;">Accede a tu cuenta para escribir líneas de código directo en el servidor.</p>
                     <form action="/login" method="POST">
-                        <div class="form-group">
-                            <input type="text" name="username" placeholder="Nombre de Usuario" required>
-                        </div>
-                        <div class="form-group">
-                            <input type="password" name="password" placeholder="Contraseña de Seguridad" required>
-                        </div>
+                        <div class="form-group"><input type="text" name="username" placeholder="Nombre de Usuario" required></div>
+                        <div class="form-group"><input type="password" name="password" placeholder="Contraseña de Seguridad" required></div>
                         <button type="submit" name="accion" value="login" class="submit-btn">🔐 Ingresar al Sistema</button>
                         <button type="submit" name="accion" value="registro" class="auth-btn-register">Crear un nuevo perfil de Programador</button>
                     </form>
@@ -1140,16 +549,8 @@
                     <div class="ide-container">
                         <div class="ide-sidebar">
                             <div>
-                                <div class="form-group">
-                                    <label>Nombre del Software</label>
-                                    <input type="text" name="nombre" placeholder="Ej: Rat_Football" required>
-                                </div>
-
-                                <div class="form-group">
-                                    <label>Versión del Paquete</label>
-                                    <input type="text" name="version" value="1.0.0" required>
-                                </div>
-
+                                <div class="form-group"><label>Nombre del Software</label><input type="text" name="nombre" placeholder="Ej: Rat_Football" required></div>
+                                <div class="form-group"><label>Versión del Paquete</label><input type="text" name="version" value="1.0.0" required></div>
                                 <div class="form-group">
                                     <label>Categoría</label>
                                     <select name="categoria">
@@ -1158,21 +559,11 @@
                                         <option value="Herramientas">🧮 Herramientas</option>
                                     </select>
                                 </div>
-
-                                <div class="form-group">
-                                    <label>Página Web Oficial (Opcional)</label>
-                                    <input type="text" name="pagina_web" placeholder="https://github.com/tu-repo">
-                                </div>
-
-                                <div class="form-group">
-                                    <label>Descripción de Funciones</label>
-                                    <textarea name="descripcion" placeholder="Explica el propósito de este módulo..." rows="4" required></textarea>
-                                </div>
+                                <div class="form-group"><label>Página Web Oficial (Opcional)</label><input type="text" name="pagina_web" placeholder="https://github.com/tu-repo"></div>
+                                <div class="form-group"><label>Descripción de Funciones</label><textarea name="descripcion" placeholder="Explica el propósito de este módulo..." rows="4" required></textarea></div>
                             </div>
-
                             <button type="submit" class="submit-btn">🚀 Compilar y Publicar</button>
                         </div>
-
                         <div style="display: flex; flex-direction: column;">
                             <label>Editor de Código Fuente C# (Diamant System Compliant)</label>
                             <textarea name="codigo_fuente" class="code-editor" required>using System;
@@ -1186,14 +577,12 @@ namespace DiamantApps
         public MiModuloCloud()
         {
             this.BackColor = Color.FromArgb(20, 20, 30);
-
             Label titulo = new Label();
             titulo.Text = "Diamant OS Cloud Run";
             titulo.ForeColor = Color.Chartreuse;
             titulo.Font = new Font("Segoe UI", 14, FontStyle.Bold);
             titulo.Location = new Point(25, 40);
             titulo.AutoSize = true;
-
             this.Controls.Add(titulo);
         }
     }
@@ -1212,28 +601,46 @@ namespace DiamantApps
                     <p class="sub">Desactiva temporalmente o elimina permanentemente una Diamant Account desde la nube.</p>
                 </div>
             </div>
-
             <div class="account-panel-card">
                 <div class="form-group">
                     <label>Cuenta a Gestionar (usuario o @diamantaccount.com)</label>
-                    <input type="text" id="cuentaObjetivo" value="{{ usuario }}" placeholder="ej: {{ usuario }}">
+                    <input type="text" id="cuentaObjetivo" value="{{ usuario }}">
                 </div>
-
-                <div id="infoCuentaBox" class="account-status-box">
-                    Cargando información de la cuenta en Diamant Cloud...
-                </div>
-
+                <div id="infoCuentaBox" class="account-status-box">Cargando información de la cuenta en Diamant Cloud...</div>
                 <div class="form-group">
                     <label>Contraseña de Seguridad de la Cuenta</label>
                     <input type="password" id="passwordCuentaObjetivo" placeholder="Ingresa la contraseña para confirmar">
                 </div>
-
                 <div class="account-actions-row">
                     <button type="button" class="btn-warn-temp" onclick="cambiarEstadoCuenta('temporal')">⏳ Desactivar Temporalmente</button>
                     <button type="button" class="btn-danger-perm" onclick="cambiarEstadoCuenta('permanente')">🗑️ Eliminar Permanentemente</button>
                 </div>
-
                 <div id="feedbackCuenta" class="account-feedback"></div>
+            </div>
+        </div>
+
+        <div id="view-sospechosas" class="hidden">
+            <div class="header-section">
+                <div>
+                    <h1>Panel de Cuentas Sospechosas 🕵️</h1>
+                    <p class="sub">Revisión manual: el bot solo avisa y marca; tú decides desactivar, reactivar o eliminar.</p>
+                </div>
+            </div>
+            <div class="account-panel-card">
+                <div class="suspect-toolbar">
+                    <input type="password" id="adminKeySospechosas" placeholder="Clave de administrador (ADMIN_PASSWORD_UPDATE)">
+                    <button type="button" class="promo-btn" onclick="cargarCuentasSospechosas()">🔍 Auditar cuentas</button>
+                </div>
+                <div id="resumenSospechosas" class="account-status-box">Ingresa tu clave de administrador y pulsa <strong>Auditar cuentas</strong>.</div>
+                <table class="suspect-table">
+                    <thead>
+                        <tr><th>Cuenta</th><th>Estado</th><th>Motivos</th><th>Decisión final</th></tr>
+                    </thead>
+                    <tbody id="tbodySospechosas">
+                        <tr><td colspan="4" style="text-align:center;color:var(--text-muted);">Sin auditoría cargada.</td></tr>
+                    </tbody>
+                </table>
+                <div id="feedbackSospechosas" class="account-feedback"></div>
             </div>
         </div>
         {% endif %}
@@ -1252,15 +659,11 @@ namespace DiamantApps
             try {
                 const resp = await fetch('/api/store/promo');
                 const data = await resp.json();
-                if (!resp.ok || !data.ok || !Array.isArray(data.promos) || data.promos.length === 0) {
-                    return;
-                }
+                if (!resp.ok || !data.ok || !Array.isArray(data.promos) || !data.promos.length) return;
                 promosLista = data.promos;
                 indicePromoActual = 0;
                 const temporadaEl = document.getElementById('promoSeason');
-                if (temporadaEl) {
-                    temporadaEl.textContent = `Temporada: ${data.temporada || 'Normal'}`;
-                }
+                if (temporadaEl) temporadaEl.textContent = `Temporada: ${data.temporada || 'Normal'}`;
                 renderizarSlidePromo();
                 iniciarAutoAvancePromo();
             } catch (err) {
@@ -1272,29 +675,21 @@ namespace DiamantApps
             if (!promosLista.length) return;
             const inner = document.getElementById('promoInner');
             if (inner) inner.classList.add('switching');
-
             setTimeout(() => {
                 const slide = promosLista[indicePromoActual];
                 document.getElementById('promoTag').textContent = slide.etiqueta || 'DESTACADO';
                 document.getElementById('promoTitle').textContent = slide.titulo || 'Novedad';
                 document.getElementById('promoSubtitle').textContent = slide.subtitulo || '';
-                document.getElementById('promoSlideIndex').textContent =
-                    `${String(indicePromoActual + 1).padStart(2, '0')} / ${String(promosLista.length).padStart(2, '0')}`;
-
+                document.getElementById('promoSlideIndex').textContent = `${String(indicePromoActual + 1).padStart(2, '0')} / ${String(promosLista.length).padStart(2, '0')}`;
                 const dotsContainer = document.getElementById('promoDots');
                 dotsContainer.innerHTML = '';
                 promosLista.forEach((_, idx) => {
                     const dot = document.createElement('button');
                     dot.type = 'button';
                     dot.className = `promo-dot ${idx === indicePromoActual ? 'active' : ''}`;
-                    dot.onclick = () => {
-                        indicePromoActual = idx;
-                        renderizarSlidePromo();
-                        iniciarAutoAvancePromo();
-                    };
+                    dot.onclick = () => { indicePromoActual = idx; renderizarSlidePromo(); iniciarAutoAvancePromo(); };
                     dotsContainer.appendChild(dot);
                 });
-
                 if (inner) inner.classList.remove('switching');
             }, 110);
         }
@@ -1306,18 +701,13 @@ namespace DiamantApps
             iniciarAutoAvancePromo();
         }
 
-        function pausarAutoPromo(estado) {
-            pausadoPromo = estado;
-        }
+        function pausarAutoPromo(estado) { pausadoPromo = estado; }
 
         function iniciarAutoAvancePromo() {
-            if (temporizadorCarrusel) {
-                clearInterval(temporizadorCarrusel);
-            }
+            if (temporizadorCarrusel) clearInterval(temporizadorCarrusel);
             progresoCarrusel = 0;
             const barra = document.getElementById('promoProgressFill');
             if (barra) barra.style.width = '0%';
-
             if (promosLista.length > 1) {
                 const pasoMs = 100;
                 const incremento = (pasoMs / DURACION_SLIDE_MS) * 100;
@@ -1325,7 +715,6 @@ namespace DiamantApps
                     if (pausadoPromo) return;
                     progresoCarrusel += incremento;
                     if (barra) barra.style.width = `${Math.min(progresoCarrusel, 100)}%`;
-
                     if (progresoCarrusel >= 100) {
                         progresoCarrusel = 0;
                         indicePromoActual = (indicePromoActual + 1) % promosLista.length;
@@ -1340,8 +729,7 @@ namespace DiamantApps
 
         function irAppPromoActual() {
             if (!promosLista.length) return;
-            const slide = promosLista[indicePromoActual];
-            const nombreApp = (slide.app || '').trim();
+            const nombreApp = (promosLista[indicePromoActual].app || '').trim();
             const inputBuscar = document.getElementById('buscarAppInput');
             if (inputBuscar && nombreApp) {
                 inputBuscar.value = nombreApp;
@@ -1353,122 +741,123 @@ namespace DiamantApps
         function filtrarTienda() {
             const texto = (document.getElementById('buscarAppInput')?.value || '').trim().toLowerCase();
             const categoria = (document.getElementById('filtroCategoriaSelect')?.value || '').trim().toLowerCase();
-            const tarjetas = document.querySelectorAll('#storeGrid .app-card');
-
-            tarjetas.forEach(card => {
+            document.querySelectorAll('#storeGrid .app-card').forEach(card => {
                 const datosTexto = (card.getAttribute('data-texto') || '').toLowerCase();
                 const datosCat = (card.getAttribute('data-categoria') || '').toLowerCase();
-                const coincideTexto = !texto || datosTexto.includes(texto);
-                const coincideCat = !categoria || datosCat === categoria;
-                card.style.display = (coincideTexto && coincideCat) ? '' : 'none';
+                card.style.display = ((!texto || datosTexto.includes(texto)) && (!categoria || datosCat === categoria)) ? '' : 'none';
             });
         }
 
         function switchTab(viewName, btnElement) {
             document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            if (btnElement) {
-                btnElement.classList.add('active');
-            }
-
-            document.getElementById('view-tienda').classList.add('hidden');
-            document.getElementById('view-developer').classList.add('hidden');
-            const viewCuentas = document.getElementById('view-cuentas');
-            if (viewCuentas) {
-                viewCuentas.classList.add('hidden');
-            }
-
-            if (viewName === 'tienda') {
-                document.getElementById('view-tienda').classList.remove('hidden');
-            } else if (viewName === 'developer') {
-                document.getElementById('view-developer').classList.remove('hidden');
-            } else if (viewName === 'cuentas' && viewCuentas) {
-                viewCuentas.classList.remove('hidden');
-                cargarPerfilCuenta();
-            }
+            if (btnElement) btnElement.classList.add('active');
+            ['view-tienda', 'view-developer', 'view-cuentas', 'view-sospechosas'].forEach(id => {
+                document.getElementById(id)?.classList.add('hidden');
+            });
+            document.getElementById(`view-${viewName}`)?.classList.remove('hidden');
+            if (viewName === 'cuentas') cargarPerfilCuenta();
         }
 
         async function cargarPerfilCuenta() {
             const inputCuenta = document.getElementById('cuentaObjetivo');
             const box = document.getElementById('infoCuentaBox');
             if (!inputCuenta || !box) return;
-
             const cuenta = inputCuenta.value.trim() || usuarioActual;
             box.innerText = 'Consultando estado en Diamant Cloud...';
-
             try {
                 const resp = await fetch('/api/diamant_account/perfil', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ cuenta })
                 });
                 const data = await resp.json();
-
-                if (!resp.ok || !data.ok) {
-                    box.innerHTML = `⚠️ <strong>${data.message || 'No se pudo consultar la cuenta.'}</strong>`;
-                    return;
-                }
-
-                const estadoBadge = data.estado_cuenta === 'eliminada_temporal'
-                    ? '⏳ Eliminada temporalmente'
-                    : '✅ Activa';
-
-                box.innerHTML = `
-                    <div><strong>Cuenta:</strong> ${data.cuenta}</div>
-                    <div><strong>Mote:</strong> ${data.mote}</div>
-                    <div><strong>Estado actual:</strong> ${estadoBadge}</div>
-                `;
+                if (!resp.ok || !data.ok) { box.innerHTML = `⚠️ <strong>${data.message || 'No se pudo consultar.'}</strong>`; return; }
+                const estadoBadge = data.estado_cuenta === 'eliminada_temporal' ? '⏳ Eliminada temporalmente' : '✅ Activa';
+                box.innerHTML = `<div><strong>Cuenta:</strong> ${data.cuenta}</div><div><strong>Mote:</strong> ${data.mote}</div><div><strong>Estado actual:</strong> ${estadoBadge}</div>`;
             } catch (err) {
-                box.innerHTML = `❌ Error de red al consultar perfil: ${err.message}`;
+                box.innerHTML = `❌ Error de red: ${err.message}`;
             }
         }
 
         async function cambiarEstadoCuenta(tipo) {
             const cuenta = (document.getElementById('cuentaObjetivo')?.value || '').trim();
             const password = document.getElementById('passwordCuentaObjetivo')?.value || '';
-            const feedback = document.getElementById('feedbackCuenta');
-
-            if (!cuenta || !password) {
-                mostrarFeedback('Debes ingresar la cuenta y su contraseña.', false);
-                return;
-            }
-
+            if (!cuenta || !password) { mostrarFeedback('feedbackCuenta', 'Debes ingresar la cuenta y su contraseña.', false); return; }
             const msgConfirm = tipo === 'temporal'
-                ? `¿Seguro que quieres desactivar temporalmente la cuenta "${cuenta}"?`
-                : `¿Seguro que quieres eliminar PERMANENTEMENTE la cuenta "${cuenta}" y su avatar?`;
-
-            if (!confirm(msgConfirm)) {
-                return;
-            }
-
+                ? `¿Desactivar temporalmente "${cuenta}"?`
+                : `¿Eliminar PERMANENTEMENTE "${cuenta}" y su avatar?`;
+            if (!confirm(msgConfirm)) return;
             try {
                 const resp = await fetch('/api/diamant_account/estado_cuenta', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    method: 'POST', headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ cuenta, password, tipo })
                 });
                 const data = await resp.json();
-
-                if (!resp.ok || !data.ok) {
-                    mostrarFeedback(data.message || 'No se pudo completar la acción.', false);
-                    return;
-                }
-
+                if (!resp.ok || !data.ok) { mostrarFeedback('feedbackCuenta', data.message || 'Error', false); return; }
                 document.getElementById('passwordCuentaObjetivo').value = '';
-                mostrarFeedback(data.message, true);
+                mostrarFeedback('feedbackCuenta', data.message, true);
                 cargarPerfilCuenta();
             } catch (err) {
-                mostrarFeedback(`Error de conexión: ${err.message}`, false);
+                mostrarFeedback('feedbackCuenta', `Error de conexión: ${err.message}`, false);
             }
         }
 
-        function mostrarFeedback(texto, ok) {
-            const feedback = document.getElementById('feedbackCuenta');
-            if (!feedback) return;
-            feedback.style.display = 'block';
-            feedback.style.backgroundColor = ok ? 'rgba(0, 230, 118, 0.14)' : 'rgba(255, 42, 85, 0.14)';
-            feedback.style.border = ok ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid rgba(255, 42, 85, 0.4)';
-            feedback.style.color = ok ? '#7ef9c0' : '#ff9bb0';
-            feedback.innerText = texto;
+        async function cargarCuentasSospechosas() {
+            const adminKey = (document.getElementById('adminKeySospechosas')?.value || '').trim();
+            const resumen = document.getElementById('resumenSospechosas');
+            const tbody = document.getElementById('tbodySospechosas');
+            if (!adminKey) { mostrarFeedback('feedbackSospechosas', 'Ingresa la clave de administrador.', false); return; }
+            resumen.innerText = 'Auditando cuentas en PostgreSQL...';
+            try {
+                const resp = await fetch(`/api/bot/auditoria_cuentas?admin_key=${encodeURIComponent(adminKey)}`);
+                const data = await resp.json();
+                if (!resp.ok || !data.ok) { mostrarFeedback('feedbackSospechosas', data.error || 'Error', false); return; }
+                const lista = data.cuentas_sospechosas || [];
+                resumen.innerHTML = `Total cuentas: <strong>${data.total_cuentas}</strong> • Sospechosas detectadas: <strong>${lista.length}</strong>`;
+                if (!lista.length) {
+                    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--success);">No hay cuentas sospechosas bajo las reglas actuales.</td></tr>`;
+                    return;
+                }
+                tbody.innerHTML = lista.map(u => {
+                    const motivosHtml = (u.motivos || []).map(m => `<span class="reason-pill">${m}</span>`).join('');
+                    const btnEstado = u.estado === 'eliminada_temporal'
+                        ? `<button class="btn-ok-act" onclick="accionSospechosa('${u.username}','activar')">Reactivar</button>`
+                        : `<button class="btn-warn-temp" onclick="accionSospechosa('${u.username}','temporal')">Desactivar</button>`;
+                    return `<tr>
+                        <td><strong>@${u.username}</strong></td>
+                        <td>${u.estado}</td>
+                        <td>${motivosHtml}</td>
+                        <td style="white-space:nowrap;">${btnEstado} <button class="btn-danger-perm" onclick="accionSospechosa('${u.username}','permanente')">Eliminar</button></td>
+                    </tr>`;
+                }).join('');
+            } catch (err) {
+                mostrarFeedback('feedbackSospechosas', `Error: ${err.message}`, false);
+            }
+        }
+
+        async function accionSospechosa(cuenta, tipo) {
+            const adminKey = (document.getElementById('adminKeySospechosas')?.value || '').trim();
+            if (!adminKey) { mostrarFeedback('feedbackSospechosas', 'Falta clave admin.', false); return; }
+            const msg = tipo === 'permanente'
+                ? `¿Eliminar PERMANENTEMENTE @${cuenta}?`
+                : tipo === 'temporal' ? `¿Desactivar @${cuenta}?` : `¿Reactivar @${cuenta}?`;
+            if (!confirm(msg)) return;
+            const resp = await fetch('/api/diamant_account/estado_cuenta', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ cuenta, tipo, admin_key: adminKey })
+            });
+            const data = await resp.json();
+            mostrarFeedback('feedbackSospechosas', data.message || data.error || 'Listo', resp.ok && data.ok);
+            if (resp.ok && data.ok) cargarCuentasSospechosas();
+        }
+
+        function mostrarFeedback(id, texto, ok) {
+            const el = document.getElementById(id);
+            if (!el) return;
+            el.style.display = 'block';
+            el.style.backgroundColor = ok ? 'rgba(0, 230, 118, 0.14)' : 'rgba(255, 42, 85, 0.14)';
+            el.style.border = ok ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid rgba(255, 42, 85, 0.4)';
+            el.style.color = ok ? '#7ef9c0' : '#ff9bb0';
+            el.innerText = texto;
         }
 
         function showErrorModal(message) {
@@ -1482,16 +871,9 @@ namespace DiamantApps
 
         window.addEventListener('DOMContentLoaded', () => {
             cargarCarruselPromo();
-
             const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('error_review')) {
-                showErrorModal(urlParams.get('error_review'));
-            }
-
-            const inputCuenta = document.getElementById('cuentaObjetivo');
-            if (inputCuenta) {
-                inputCuenta.addEventListener('change', cargarPerfilCuenta);
-            }
+            if (urlParams.has('error_review')) showErrorModal(urlParams.get('error_review'));
+            document.getElementById('cuentaObjetivo')?.addEventListener('change', cargarPerfilCuenta);
         });
     </script>
 </body>
