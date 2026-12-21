@@ -345,6 +345,39 @@ def detectar_duplicados_apps(nombre_candidato=None, codigo_candidato=None):
         "coincidencias_candidato": coincidencias_unicas
     }
 
+@app.route('/api/bot/auditoria_cuentas', methods=['GET'])
+def api_bot_auditoria_cuentas():
+    clave = (request.args.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
+    if clave != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de administrador incorrecta."}), 403
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute("""
+            SELECT u.username, u.correo_recuperacion, COALESCE(u.estado_cuenta, 'activa') AS estado,
+                   COUNT(a.id) AS total_apps
+            FROM usuarios u
+            LEFT JOIN aplicaciones a ON LOWER(a.autor) = LOWER(u.username)
+            GROUP BY u.username, u.correo_recuperacion, u.estado_cuenta
+            ORDER BY u.username ASC
+        """)
+        usuarios = [dict(r) for r in cursor.fetchall()]
+        cursor.close()
+        conexion.close()
+
+        sospechosas = []
+        for u in usuarios:
+            motivos = []
+            if not (u.get("correo_recuperacion") or "").strip():
+                motivos.append("sin_correo")
+            if int(u.get("total_apps") or 0) == 0:
+                motivos.append("sin_apps")
+            if len(motivos) == 2:
+                sospechosas.append({"username": u["username"], "estado": u["estado"], "motivos": motivos})
+
+        return jsonify({"ok": True, "total_cuentas": len(usuarios), "cuentas_sospechosas": sospechosas}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 def limpiar_apps_repetidas_version_inferior(nombre_objetivo=None, excluir_id=None, dry_run=False):
     """
