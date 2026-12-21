@@ -53,6 +53,28 @@ cloudinary.config(
 codigos_2fa_temporales = {}
 _hilo_promos_iniciado = False
 _hilo_lanzamiento_iniciado = False
+_hilo_mantenimiento_iniciado = False
+
+# 🛠️ MODO MANTENIMIENTO (automático durante el bot o manual por env/API)
+AUTO_PURGE_SOSPECHOSAS = os.environ.get("AUTO_PURGE_SOSPECHOSAS", "0").strip() == "1"
+MANTENIMIENTO_FORZADO_ENV = os.environ.get("MANTENIMIENTO_ACTIVO", "0").strip() == "1"
+_estado_mantenimiento = {
+    "activo": MANTENIMIENTO_FORZADO_ENV,
+    "motivo": "Mantenimiento manual activado por entorno." if MANTENIMIENTO_FORZADO_ENV else "",
+    "desde_utc": datetime.now(timezone.utc).isoformat() if MANTENIMIENTO_FORZADO_ENV else None,
+    "por_bot": False,
+}
+
+
+def set_mantenimiento(activo, motivo="", por_bot=False):
+    _estado_mantenimiento["activo"] = bool(activo)
+    _estado_mantenimiento["motivo"] = (motivo or "").strip()
+    _estado_mantenimiento["desde_utc"] = datetime.now(timezone.utc).isoformat() if activo else None
+    _estado_mantenimiento["por_bot"] = bool(por_bot) if activo else False
+
+
+def esta_en_mantenimiento():
+    return bool(MANTENIMIENTO_FORZADO_ENV or _estado_mantenimiento.get("activo"))
 
 
 def _obtener_brevo_config():
@@ -267,6 +289,113 @@ def enviar_correo_smtp(destinatario, codigo_token):
         return False
 
 
+def _pagina_mantenimiento_html():
+    motivo = html.escape(_estado_mantenimiento.get("motivo") or "El bot está limpiando paquetes duplicados y optimizando la nube.")
+    desde = html.escape(_estado_mantenimiento.get("desde_utc") or "")
+    origen = "Bot automático" if _estado_mantenimiento.get("por_bot") else "Administración"
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <meta http-equiv="refresh" content="20">
+        <title>En Mantenimiento // Diamant Cloud</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                margin: 0; min-height: 100vh; display: grid; place-items: center;
+                font-family: 'Segoe UI', system-ui, sans-serif;
+                background: radial-gradient(circle at 50% 20%, #1e293b 0%, #090d16 65%, #05070d 100%);
+                color: #f8fafc; padding: 24px;
+            }}
+            .card {{
+                max-width: 560px; width: 100%; background: #131620;
+                border: 1px solid #2a334a; border-radius: 22px; padding: 34px 28px;
+                text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+            }}
+            .badge {{
+                display: inline-block; padding: 5px 14px; border-radius: 999px;
+                background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);
+                color: #fcd34d; font-size: 12px; font-weight: 800; letter-spacing: 0.08em;
+                text-transform: uppercase; margin-bottom: 14px;
+            }}
+            h1 {{ margin: 0 0 10px; font-size: 30px; }}
+            p {{ margin: 0 0 18px; color: #cbd5e1; line-height: 1.55; }}
+            .meta {{ font-size: 12.5px; color: #94a3b8; margin-bottom: 22px; }}
+            a {{
+                display: inline-block; padding: 11px 18px; border-radius: 11px;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
+                color: #050912; font-weight: 800; text-decoration: none;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="badge">🛠️ Web en mantenimiento</div>
+            <h1>Diamant Cloud está en mantenimiento</h1>
+            <p>{motivo}</p>
+            <div class="meta">Origen: {origen}{f" • Desde: {desde}" if desde else ""} • Se recarga sola cada 20s</div>
+            <a href="/lanzamiento">Ver Estreno 1.0.0</a>
+        </div>
+    </body>
+    </html>
+    """, 503
+
+
+@app.before_request
+def _middleware_mantenimiento():
+    if not esta_en_mantenimiento():
+        return None
+    ruta = request.path or "/"
+    rutas_permitidas = (
+        "/api/mantenimiento/",
+        "/panel_sospechosas",
+        "/panel_update",
+        "/panel_promos",
+        "/panel_apps",
+        "/panel_cuentas",
+        "/api/bot/",
+        "/api/diamant_account/estado_cuenta",
+        "/api/store/enviar_promo",
+        "/finalizar_lanzamiento_programado",
+        "/finalizar_update_ota",
+        "/subir_parte_ota",
+    )
+    if any(ruta.startswith(p) for p in rutas_permitidas):
+        return None
+    if ruta.startswith("/api/"):
+        return jsonify({
+            "ok": False,
+            "mantenimiento": True,
+            "error": "La web está en mantenimiento en este momento.",
+            "motivo": _estado_mantenimiento.get("motivo") or "Mantenimiento activo."
+        }), 503
+    return _pagina_mantenimiento_html()
+
+
+@app.route('/api/mantenimiento/estado', methods=['GET'])
+def api_mantenimiento_estado():
+    return jsonify({
+        "ok": True,
+        "mantenimiento": esta_en_mantenimiento(),
+        "forzado_env": MANTENIMIENTO_FORZADO_ENV,
+        "detalle": _estado_mantenimiento
+    }), 200
+
+
+@app.route('/api/mantenimiento/toggle', methods=['POST'])
+def api_mantenimiento_toggle():
+    datos = request.get_json(silent=True) or {}
+    clave = (datos.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
+    if clave != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de administrador incorrecta."}), 403
+    activo = bool(datos.get("activo", False))
+    motivo = (datos.get("motivo") or ("Mantenimiento activado por admin." if activo else "")).strip()
+    set_mantenimiento(activo=activo, motivo=motivo, por_bot=False)
+    return jsonify({"ok": True, "mantenimiento": esta_en_mantenimiento(), "detalle": _estado_mantenimiento}), 200
+
+
 # =====================================================================
 # 🤖 BOT DETECTOR Y LIMPIADOR DE APPS REPETIDAS (VERSIÓN INFERIOR)
 # =====================================================================
@@ -283,7 +412,6 @@ def _parsear_version_tuple(version_str):
         nums = [0]
     while len(nums) < 4:
         nums.append(0)
-    # Si trae sufijo tipo beta/alpha/rc/bf, penaliza un poco frente a release limpio
     es_prerelease = 0 if any(tag in texto for tag in ("alpha", "beta", "rc", "dev", "bf")) else 1
     return tuple(nums[:4]) + (es_prerelease, texto)
 
@@ -345,6 +473,7 @@ def detectar_duplicados_apps(nombre_candidato=None, codigo_candidato=None):
         "coincidencias_candidato": coincidencias_unicas
     }
 
+
 @app.route('/api/bot/auditoria_cuentas', methods=['GET'])
 def api_bot_auditoria_cuentas():
     clave = (request.args.get("admin_key") or request.headers.get("X-Admin-Key") or "").strip()
@@ -379,6 +508,7 @@ def api_bot_auditoria_cuentas():
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
 
+
 def limpiar_apps_repetidas_version_inferior(nombre_objetivo=None, excluir_id=None, dry_run=False):
     """
     Elimina versiones inferiores de apps repetidas (mismo nombre normalizado o mismo hash SHA-256).
@@ -399,7 +529,6 @@ def limpiar_apps_repetidas_version_inferior(nombre_objetivo=None, excluir_id=Non
         if clave_n:
             grupos.setdefault(clave_n, []).append(a)
 
-    # También agrupar hashes idénticos que tengan distinto nombre
     por_hash = {}
     for a in apps:
         cod = (a.get("codigo_fuente") or "").strip()
@@ -467,6 +596,176 @@ def limpiar_apps_repetidas_version_inferior(nombre_objetivo=None, excluir_id=Non
     }
 
 
+def ejecutar_mantenimiento_automatico(purgar_cuentas=False):
+    if not DATABASE_URL:
+        return {"ok": False, "error": "DATABASE_URL no configurada"}
+
+    set_mantenimiento(
+        activo=True,
+        motivo="El bot está limpiando versiones inferiores de apps y auditando cuentas.",
+        por_bot=True
+    )
+    try:
+        res_apps = limpiar_apps_repetidas_version_inferior(dry_run=False)
+        desactivadas = []
+        if purgar_cuentas:
+            conexion = conectar_db(usar_dict=True)
+            cursor = conexion.cursor()
+            cursor.execute("""
+                SELECT u.username
+                FROM usuarios u
+                LEFT JOIN aplicaciones a ON LOWER(a.autor) = LOWER(u.username)
+                WHERE COALESCE(u.estado_cuenta, 'activa') = 'activa'
+                  AND (u.correo_recuperacion IS NULL OR TRIM(u.correo_recuperacion) = '')
+                GROUP BY u.username
+                HAVING COUNT(a.id) = 0
+            """)
+            candidatas = [r["username"] for r in cursor.fetchall()]
+            for uname in candidatas:
+                cursor.execute(
+                    "UPDATE usuarios SET estado_cuenta = 'eliminada_temporal' WHERE username = %s",
+                    (uname,)
+                )
+                codigos_2fa_temporales.pop(uname, None)
+                desactivadas.append(uname)
+            conexion.commit()
+            cursor.close()
+            conexion.close()
+        return {"ok": True, "apps": res_apps, "cuentas_desactivadas": desactivadas}
+    finally:
+        set_mantenimiento(activo=False)
+
+
+def iniciar_bucle_mantenimiento(intervalo_segundos=1800):
+    global _hilo_mantenimiento_iniciado
+    if _hilo_mantenimiento_iniciado or not DATABASE_URL:
+        return
+    _hilo_mantenimiento_iniciado = True
+
+    def _loop():
+        while True:
+            try:
+                ejecutar_mantenimiento_automatico(purgar_cuentas=AUTO_PURGE_SOSPECHOSAS)
+            except Exception as err:
+                print(f"Error en hilo de mantenimiento: {err}")
+            time.sleep(intervalo_segundos)
+
+    threading.Thread(target=_loop, daemon=True).start()
+
+
+@app.route('/panel_sospechosas', methods=['GET'])
+def panel_sospechosas():
+    return """
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Sospechosas // Diamant Bot</title>
+        <style>
+            body { font-family: 'Segoe UI', sans-serif; background:#07080c; color:#f4f7fb; margin:0; padding:30px 16px; display:flex; justify-content:center; }
+            .card { background:#131620; border:1px solid #222738; border-radius:20px; padding:26px; width:100%; max-width:820px; }
+            .row { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:16px; }
+            input { flex:1; min-width:220px; padding:11px 14px; border-radius:10px; border:1px solid #222738; background:#1b1f2d; color:#fff; }
+            button { padding:10px 14px; border-radius:10px; border:none; font-weight:800; cursor:pointer; }
+            .btn-load { background:linear-gradient(90deg,#0a6ef2,#00d2ff); color:#050912; }
+            .btn-mnt-on { background:#f59e0b; color:#050912; }
+            .btn-mnt-off { background:#10b981; color:#050912; }
+            table { width:100%; border-collapse:collapse; background:#0e1017; border-radius:12px; overflow:hidden; }
+            th, td { padding:11px 13px; border-bottom:1px solid #1b2234; text-align:left; font-size:13.5px; }
+            th { background:#161925; color:#94a3b8; font-size:11.5px; text-transform:uppercase; }
+            .temp { background:#d97706; color:#fff; }
+            .act { background:#10b981; color:#050912; }
+            .perm { background:#dc2626; color:#fff; }
+            .status-bar { margin-bottom:14px; font-size:13px; color:#cbd5e1; }
+            a { color:#00d2ff; text-decoration:none; font-weight:700; display:inline-block; margin-top:16px; margin-right:14px; }
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <h1>🕵️ Cuentas Sospechosas // Bot</h1>
+            <div class="status-bar" id="mntStatus">Estado web: verificando...</div>
+            <div class="row">
+                <input type="password" id="adminKey" placeholder="Clave admin (ADMIN_PASSWORD_UPDATE)">
+                <button class="btn-load" onclick="cargar()">Auditar</button>
+                <button class="btn-mnt-on" onclick="setMnt(true)">🛠️ Activar Mantenimiento</button>
+                <button class="btn-mnt-off" onclick="setMnt(false)">✅ Quitar Mantenimiento</button>
+            </div>
+            <table>
+                <thead><tr><th>Usuario</th><th>Estado</th><th>Motivos</th><th>Acciones</th></tr></thead>
+                <tbody id="tbody"><tr><td colspan="4" style="text-align:center;color:#94a3b8;">Ingresa la clave y pulsa Auditar.</td></tr></tbody>
+            </table>
+            <a href="/">← Volver a Diamant Store</a>
+            <a href="/panel_apps">🗑️ Gestionar Apps</a>
+        </div>
+        <script>
+            async function refrescarMnt() {
+                try {
+                    const r = await fetch('/api/mantenimiento/estado');
+                    const d = await r.json();
+                    const el = document.getElementById('mntStatus');
+                    el.innerHTML = d.mantenimiento
+                        ? `<span style="color:#fcd34d;font-weight:800;">🛠️ WEB EN MANTENIMIENTO</span> — ${d.detalle?.motivo || ''}`
+                        : `<span style="color:#34d399;font-weight:800;">● WEB OPERATIVA</span>`;
+                } catch (_) {}
+            }
+            async function setMnt(activo) {
+                const admin_key = document.getElementById('adminKey').value.trim();
+                if (!admin_key) { alert('Ingresa la clave admin primero.'); return; }
+                const r = await fetch('/api/mantenimiento/toggle', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ admin_key, activo, motivo: activo ? 'Mantenimiento manual desde /panel_sospechosas.' : '' })
+                });
+                const d = await r.json();
+                alert(d.ok ? (activo ? 'Mantenimiento activado.' : 'Mantenimiento desactivado.') : (d.error || 'Error'));
+                refrescarMnt();
+            }
+            async function cargar() {
+                const key = document.getElementById('adminKey').value.trim();
+                const r = await fetch(`/api/bot/auditoria_cuentas?admin_key=${encodeURIComponent(key)}`);
+                const d = await r.json();
+                const tb = document.getElementById('tbody');
+                if (!r.ok || !d.ok) {
+                    tb.innerHTML = `<tr><td colspan="4" style="color:#fca5a5;">${d.error || 'Error'}</td></tr>`;
+                    return;
+                }
+                if (!d.cuentas_sospechosas.length) {
+                    tb.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#7ef9c0;">Sin cuentas sospechosas.</td></tr>`;
+                    return;
+                }
+                tb.innerHTML = d.cuentas_sospechosas.map(u => `
+                    <tr>
+                        <td><strong>@${u.username}</strong></td>
+                        <td>${u.estado}</td>
+                        <td>${u.motivos.join(', ')}</td>
+                        <td style="white-space:nowrap;">
+                            <button class="temp" onclick="accion('${u.username}','temporal')">Desactivar</button>
+                            <button class="act" onclick="accion('${u.username}','activar')">Reactivar</button>
+                            <button class="perm" onclick="accion('${u.username}','permanente')">Eliminar</button>
+                        </td>
+                    </tr>
+                `).join('');
+            }
+            async function accion(cuenta, tipo) {
+                const admin_key = document.getElementById('adminKey').value.trim();
+                if (!confirm(`¿Aplicar "${tipo}" a @${cuenta}?`)) return;
+                const r = await fetch('/api/diamant_account/estado_cuenta', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ cuenta, tipo, admin_key })
+                });
+                const d = await r.json();
+                alert(d.message || d.error || 'Listo');
+                cargar();
+            }
+            refrescarMnt();
+        </script>
+    </body>
+    </html>
+    """
+
+
 @app.route('/api/apps/duplicados', methods=['GET'])
 def api_duplicados_apps():
     try:
@@ -484,10 +783,15 @@ def api_bot_limpiar_apps():
     dry_run = bool(datos.get("dry_run", False))
     nombre = (datos.get("nombre") or "").strip() or None
     try:
+        if not dry_run:
+            set_mantenimiento(True, "Limpiando versiones inferiores de apps...", por_bot=True)
         res = limpiar_apps_repetidas_version_inferior(nombre_objetivo=nombre, dry_run=dry_run)
         return jsonify(res), 200 if res.get("ok") else 500
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+    finally:
+        if not dry_run:
+            set_mantenimiento(False)
 
 
 # =====================================================================
@@ -1030,8 +1334,7 @@ def pagina_lanzamiento_100():
             </div>
         </div>
         <script>
-let targetMs = new Date("2026-12-25T00:00:00-03:00").getTime();
-
+            let targetMs = new Date("2026-12-25T00:00:00-03:00").getTime();
             let yaAvisoCero = false;
 
             function pintarReloj() {
@@ -1278,6 +1581,7 @@ def panel_promos():
                 <a href="/lanzamiento" class="volver" style="color:#38bdf8;">💎 Ver Estreno 1.0.0</a>
                 <a href="/panel_update" class="volver" style="color:#a855f7;">🚀 Ir al Panel OTA</a>
                 <a href="/panel_apps" class="volver" style="color:#f87171;">🗑️ Gestionar Apps</a>
+                <a href="/panel_sospechosas" class="volver" style="color:#fbbf24;">🕵️ Sospechosas</a>
             </div>
         </div>
 
@@ -2707,6 +3011,7 @@ def panel_apps():
             </table>
             <a href="/">← Volver a Diamant Store</a>
             <a href="/panel_promos" style="color:#a855f7;">📣 Panel Promos</a>
+            <a href="/panel_sospechosas" style="color:#fbbf24;">🕵️ Sospechosas</a>
         </div>
         <script>
             async function borrarApp(id, nombre) {{
@@ -2996,10 +3301,12 @@ if DATABASE_URL:
     inicializar_base_datos()
     iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
     iniciar_bucle_lanzamiento(intervalo_segundos=30)
+    iniciar_bucle_mantenimiento(intervalo_segundos=1800)
 
 if __name__ == '__main__':
     inicializar_base_datos()
     iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
     iniciar_bucle_lanzamiento(intervalo_segundos=30)
+    iniciar_bucle_mantenimiento(intervalo_segundos=1800)
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
