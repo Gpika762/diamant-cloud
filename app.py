@@ -1030,7 +1030,8 @@ def pagina_lanzamiento_100():
             </div>
         </div>
         <script>
-            let targetMs = new Date("2027-01-10T13:00:00Z").getTime();
+let targetMs = new Date("2026-12-25T00:00:00-03:00").getTime();
+
             let yaAvisoCero = false;
 
             function pintarReloj() {
