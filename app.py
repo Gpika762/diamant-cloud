@@ -2,6 +2,7 @@ import os
 import json
 import html
 import base64
+import hashlib
 import requests
 import io
 import random
@@ -9,7 +10,7 @@ import smtplib
 import ssl
 import threading
 import time
-from datetime import datetime
+from datetime import datetime, timezone
 from email.message import EmailMessage
 import cloudinary
 import cloudinary.uploader
@@ -50,6 +51,7 @@ cloudinary.config(
 # Diccionario en memoria para códigos 2FA temporales
 codigos_2fa_temporales = {}
 _hilo_promos_iniciado = False
+_hilo_lanzamiento_iniciado = False
 
 
 def _obtener_brevo_config():
@@ -185,6 +187,29 @@ def inicializar_base_datos():
             )
         ''')
 
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS carrusel_slides (
+                id SERIAL PRIMARY KEY,
+                etiqueta TEXT NOT NULL,
+                titulo TEXT NOT NULL,
+                subtitulo TEXT,
+                app_vinculada TEXT,
+                color TEXT DEFAULT '#00d2ff',
+                orden INTEGER DEFAULT 0,
+                activo BOOLEAN DEFAULT TRUE
+            )
+        ''')
+
+        cursor.execute('''
+            CREATE TABLE IF NOT EXISTS lanzamiento_programado (
+                id INTEGER PRIMARY KEY,
+                version TEXT NOT NULL,
+                url_zip TEXT NOT NULL,
+                fecha_objetivo_utc TIMESTAMP WITH TIME ZONE NOT NULL,
+                estado TEXT DEFAULT 'pendiente'
+            )
+        ''')
+
         conexion.commit()
         cursor.close()
         conexion.close()
@@ -239,6 +264,74 @@ def enviar_correo_smtp(destinatario, codigo_token):
     except Exception as e:
         print(f"❌ Error enviando correo 2FA: {e}")
         return False
+
+
+# =====================================================================
+# 🤖 BOT DETECTOR DE DUPLICADOS
+# =====================================================================
+
+def _normalizar_nombre_app(nombre):
+    return "".join(c for c in (nombre or "").lower() if c.isalnum())
+
+
+def detectar_duplicados_apps(nombre_candidato=None, codigo_candidato=None):
+    conexion = conectar_db(usar_dict=True)
+    cursor = conexion.cursor()
+    cursor.execute("SELECT id, nombre, version, autor, codigo_fuente, fecha_subida FROM aplicaciones ORDER BY fecha_subida DESC")
+    apps = [dict(r) for r in cursor.fetchall()]
+    cursor.close()
+    conexion.close()
+
+    por_nombre = {}
+    por_hash = {}
+    for a in apps:
+        clave_n = _normalizar_nombre_app(a.get("nombre"))
+        if clave_n:
+            por_nombre.setdefault(clave_n, []).append({
+                "id": a["id"], "nombre": a["nombre"], "version": a["version"], "autor": a["autor"]
+            })
+        cod = (a.get("codigo_fuente") or "").strip()
+        if cod:
+            h = hashlib.sha256(cod.encode("utf-8")).hexdigest()[:16]
+            por_hash.setdefault(h, []).append({
+                "id": a["id"], "nombre": a["nombre"], "version": a["version"], "autor": a["autor"]
+            })
+
+    duplicados_nombre = {k: v for k, v in por_nombre.items() if len(v) > 1}
+    duplicados_codigo = {k: v for k, v in por_hash.items() if len(v) > 1}
+
+    coincidencias_candidato = []
+    if nombre_candidato:
+        cn = _normalizar_nombre_app(nombre_candidato)
+        if cn in por_nombre:
+            coincidencias_candidato.extend(por_nombre[cn])
+    if codigo_candidato and codigo_candidato.strip():
+        hc = hashlib.sha256(codigo_candidato.strip().encode("utf-8")).hexdigest()[:16]
+        if hc in por_hash:
+            coincidencias_candidato.extend(por_hash[hc])
+
+    ids_vistos = set()
+    coincidencias_unicas = []
+    for item in coincidencias_candidato:
+        if item["id"] not in ids_vistos:
+            ids_vistos.add(item["id"])
+            coincidencias_unicas.append(item)
+
+    return {
+        "ok": True,
+        "total_apps": len(apps),
+        "duplicados_por_nombre": duplicados_nombre,
+        "duplicados_por_codigo": duplicados_codigo,
+        "coincidencias_candidato": coincidencias_unicas
+    }
+
+
+@app.route('/api/apps/duplicados', methods=['GET'])
+def api_duplicados_apps():
+    try:
+        return jsonify(detectar_duplicados_apps()), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 # =====================================================================
@@ -586,6 +679,121 @@ def iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600):
     hilo.start()
 
 
+# =====================================================================
+# 🚀 LANZAMIENTO PROGRAMADO 1.0.0 (DESDE /panel_update)
+# =====================================================================
+
+def verificar_y_publicar_lanzamiento():
+    try:
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute("SELECT version, url_zip, fecha_objetivo_utc, estado FROM lanzamiento_programado WHERE id = 1")
+        fila = cursor.fetchone()
+
+        if fila and fila["estado"] == "pendiente":
+            objetivo = fila["fecha_objetivo_utc"]
+            if objetivo.tzinfo is None:
+                objetivo = objetivo.replace(tzinfo=timezone.utc)
+            if datetime.now(timezone.utc) >= objetivo:
+                cursor.execute(
+                    "UPDATE ota_version SET version = %s, url_zip = %s WHERE id = 1",
+                    (fila["version"], fila["url_zip"])
+                )
+                cursor.execute("UPDATE lanzamiento_programado SET estado = 'publicado' WHERE id = 1")
+                conexion.commit()
+                print(f"🚀 Lanzamiento automático publicado: {fila['version']}")
+
+        cursor.close()
+        conexion.close()
+    except Exception as e:
+        print(f"Error verificando lanzamiento programado: {e}")
+
+
+def iniciar_bucle_lanzamiento(intervalo_segundos=30):
+    global _hilo_lanzamiento_iniciado
+    if _hilo_lanzamiento_iniciado or not DATABASE_URL:
+        return
+    _hilo_lanzamiento_iniciado = True
+
+    def _loop():
+        while True:
+            verificar_y_publicar_lanzamiento()
+            time.sleep(intervalo_segundos)
+
+    threading.Thread(target=_loop, daemon=True).start()
+
+
+@app.route('/api/lanzamiento/estado', methods=['GET'])
+def api_lanzamiento_estado():
+    try:
+        verificar_y_publicar_lanzamiento()
+        conexion = conectar_db(usar_dict=True)
+        cursor = conexion.cursor()
+        cursor.execute("SELECT version, fecha_objetivo_utc, estado FROM lanzamiento_programado WHERE id = 1")
+        fila = cursor.fetchone()
+        cursor.close()
+        conexion.close()
+
+        if not fila:
+            return jsonify({"ok": True, "programado": False, "estado": "sin_programar"}), 200
+
+        ahora = datetime.now(timezone.utc)
+        objetivo = fila["fecha_objetivo_utc"]
+        if objetivo.tzinfo is None:
+            objetivo = objetivo.replace(tzinfo=timezone.utc)
+        restante = max(0, int((objetivo - ahora).total_seconds()))
+
+        return jsonify({
+            "ok": True,
+            "programado": True,
+            "version": fila["version"],
+            "fecha_objetivo_utc": objetivo.isoformat(),
+            "segundos_restantes": restante,
+            "estado": fila["estado"],
+            "listo_para_descargar": fila["estado"] == "publicado"
+        }), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/finalizar_lanzamiento_programado', methods=['POST'])
+def finalizar_lanzamiento_programado():
+    datos = request.get_json(silent=True) or {}
+    if datos.get("admin_key") != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "error": "Clave de desarrollador incorrecta."}), 403
+
+    version = (datos.get("nueva_version") or "1.0.0").strip()
+    urls = datos.get("urls") or []
+    fecha_iso = (datos.get("fecha_objetivo_utc") or "").strip()
+
+    if not urls or not fecha_iso:
+        return jsonify({"ok": False, "error": "Faltan las partes del ZIP o la fecha objetivo."}), 400
+
+    try:
+        fecha_dt = datetime.fromisoformat(fecha_iso.replace("Z", "+00:00"))
+        if fecha_dt.tzinfo is None:
+            fecha_dt = fecha_dt.replace(tzinfo=timezone.utc)
+
+        valor_url_zip = "|".join([str(u).strip() for u in urls if str(u).strip()])
+        conexion = conectar_db()
+        cursor = conexion.cursor()
+        cursor.execute('''
+            INSERT INTO lanzamiento_programado (id, version, url_zip, fecha_objetivo_utc, estado)
+            VALUES (1, %s, %s, %s, 'pendiente')
+            ON CONFLICT (id) DO UPDATE SET
+                version = EXCLUDED.version,
+                url_zip = EXCLUDED.url_zip,
+                fecha_objetivo_utc = EXCLUDED.fecha_objetivo_utc,
+                estado = 'pendiente'
+        ''', (version, valor_url_zip, fecha_dt))
+        conexion.commit()
+        cursor.close()
+        conexion.close()
+        return jsonify({"ok": True, "version": version, "fecha_objetivo_utc": fecha_dt.isoformat()}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
 @app.route('/lanzamiento', methods=['GET'])
 def pagina_lanzamiento_100():
     return """
@@ -607,16 +815,9 @@ def pagina_lanzamiento_100():
                 color: #f8fafc;
                 overflow: hidden;
             }
-            .wrap {
-                text-align: center;
-                padding: 36px 24px;
-                max-width: 680px;
-                width: 100%;
-            }
+            .wrap { text-align: center; padding: 36px 24px; max-width: 680px; width: 100%; }
             .gema {
-                width: 84px;
-                height: 84px;
-                margin: 0 auto 18px;
+                width: 84px; height: 84px; margin: 0 auto 18px;
                 background: linear-gradient(135deg, #bae6fd, #38bdf8 48%, #2563eb 100%);
                 clip-path: polygon(50% 0%, 96% 50%, 50% 100%, 4% 50%);
                 box-shadow: 0 0 42px rgba(56, 189, 248, 0.55);
@@ -628,72 +829,57 @@ def pagina_lanzamiento_100():
                 100% { transform: rotateY(360deg) scale(1); }
             }
             .badge {
-                display: inline-block;
-                padding: 5px 14px;
-                border-radius: 999px;
-                background: rgba(37, 99, 235, 0.25);
-                border: 1px solid rgba(125, 211, 252, 0.55);
-                color: #e0f2fe;
-                font-weight: 700;
-                font-size: 13px;
-                margin-bottom: 12px;
+                display: inline-block; padding: 5px 14px; border-radius: 999px;
+                background: rgba(37, 99, 235, 0.25); border: 1px solid rgba(125, 211, 252, 0.55);
+                color: #e0f2fe; font-weight: 700; font-size: 13px; margin-bottom: 12px;
             }
-            h1 {
-                margin: 0 0 8px;
-                font-size: clamp(30px, 6vw, 48px);
-                letter-spacing: -0.02em;
-            }
-            p {
-                margin: 0 auto 24px;
-                color: #bae6fd;
-                max-width: 520px;
-                line-height: 1.5;
-            }
-            .countdown {
-                display: flex;
-                justify-content: center;
-                gap: 12px;
-                flex-wrap: wrap;
-                margin-bottom: 26px;
-            }
+            h1 { margin: 0 0 8px; font-size: clamp(30px, 6vw, 48px); letter-spacing: -0.02em; }
+            p { margin: 0 auto 24px; color: #bae6fd; max-width: 540px; line-height: 1.5; }
+            .countdown { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 26px; }
             .box {
-                min-width: 92px;
-                padding: 14px 12px;
-                border-radius: 14px;
-                background: rgba(10, 20, 42, 0.78);
-                border: 1px solid rgba(125, 211, 252, 0.28);
+                min-width: 92px; padding: 14px 12px; border-radius: 14px;
+                background: rgba(10, 20, 42, 0.78); border: 1px solid rgba(125, 211, 252, 0.28);
             }
             .num { font-size: 28px; font-weight: 800; color: #f8fafc; }
             .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7dd3fc; }
+            .actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
             a {
-                display: inline-block;
-                padding: 12px 22px;
-                border-radius: 12px;
+                display: inline-block; padding: 12px 22px; border-radius: 12px;
                 background: linear-gradient(90deg, #0a6ef2, #00d2ff);
-                color: #050912;
-                font-weight: 800;
-                text-decoration: none;
+                color: #050912; font-weight: 800; text-decoration: none;
+            }
+            a.secondary { background: rgba(15, 23, 42, 0.85); color: #e0f2fe; border: 1px solid rgba(125, 211, 252, 0.35); }
+            .live-banner {
+                display: none; margin: 0 auto 20px; padding: 14px 18px; border-radius: 14px;
+                background: rgba(0, 230, 118, 0.16); border: 1px solid rgba(0, 230, 118, 0.55);
+                color: #a7f3d0; font-weight: 700; max-width: 540px;
             }
         </style>
     </head>
     <body>
         <div class="wrap">
             <div class="gema"></div>
-            <div class="badge">VERSIÓN 1.0.0 • EN PRUEBAS</div>
-            <h1>DIAMANT UI</h1>
-            <p>Publicidad oficial de lanzamiento. Seguimos testeando la 1.0.0 antes del despliegue general.</p>
-            <div class="countdown">
+            <div class="badge" id="badgeEstado">VERSIÓN 1.0.0 • EN PRUEBAS</div>
+            <h1 id="tituloMain">DIAMANT UI</h1>
+            <p id="descMain">Publicidad oficial de lanzamiento. Seguimos testeando la 1.0.0 antes del despliegue general.</p>
+            <div class="live-banner" id="liveBanner">🚀 ¡Diamant UI ya está desplegado en la nube!</div>
+            <div class="countdown" id="countdownBox">
                 <div class="box"><div class="num" id="d">00</div><div class="lbl">Días</div></div>
                 <div class="box"><div class="num" id="h">00</div><div class="lbl">Horas</div></div>
                 <div class="box"><div class="num" id="m">00</div><div class="lbl">Min</div></div>
                 <div class="box"><div class="num" id="s">00</div><div class="lbl">Seg</div></div>
             </div>
-            <a href="/">Ir a Diamant Store</a>
+            <div class="actions">
+                <a id="btnDescarga" href="/update.zip" style="display:none;">⬇️ Descargar 1.0.0 (.zip)</a>
+                <a class="secondary" href="/">Ir a Diamant Store</a>
+            </div>
         </div>
         <script>
-            const target = new Date("2027-01-10T13:00:00Z").getTime();
-            function tick() {
-                const diff = Math.max(0, target - Date.now());
+            let targetMs = new Date("2027-01-10T13:00:00Z").getTime();
+            let yaAvisoCero = false;
+
+            function pintarReloj() {
+                const diff = Math.max(0, targetMs - Date.now());
                 const d = Math.floor(diff / 86400000);
                 const h = Math.floor((diff % 86400000) / 3600000);
                 const m = Math.floor((diff % 3600000) / 60000);
@@ -702,9 +888,39 @@ def pagina_lanzamiento_100():
                 document.getElementById("h").textContent = String(h).padStart(2, "0");
                 document.getElementById("m").textContent = String(m).padStart(2, "0");
                 document.getElementById("s").textContent = String(s).padStart(2, "0");
+                if (diff === 0 && !yaAvisoCero) {
+                    yaAvisoCero = true;
+                    consultarEstado(true);
+                }
             }
-            tick();
-            setInterval(tick, 1000);
+
+            async function consultarEstado(forzarAviso = false) {
+                try {
+                    const r = await fetch("/api/lanzamiento/estado");
+                    const data = await r.json();
+                    if (!data.ok || !data.programado) return;
+
+                    targetMs = new Date(data.fecha_objetivo_utc).getTime();
+                    const ver = data.version || "1.0.0";
+
+                    if (data.estado === "publicado" || data.segundos_restantes === 0) {
+                        document.getElementById("badgeEstado").textContent = `VERSIÓN ${ver} • DISPONIBLE`;
+                        document.getElementById("descMain").textContent = `La versión ${ver} ya se liberó en OTA y está lista para descargar.`;
+                        document.getElementById("liveBanner").style.display = "block";
+                        document.getElementById("btnDescarga").style.display = "inline-block";
+                        if (forzarAviso) {
+                            document.title = `¡Diamant UI ${ver} ya salió!`;
+                        }
+                    } else {
+                        document.getElementById("badgeEstado").textContent = `VERSIÓN ${ver} • PROGRAMADA`;
+                    }
+                } catch (_) {}
+            }
+
+            consultarEstado();
+            pintarReloj();
+            setInterval(pintarReloj, 1000);
+            setInterval(() => consultarEstado(), 15000);
         </script>
     </body>
     </html>
@@ -716,6 +932,25 @@ def api_store_promo():
     try:
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
+        cursor.execute('''
+            SELECT etiqueta, titulo, subtitulo, app_vinculada AS app, color
+            FROM carrusel_slides
+            WHERE activo = TRUE
+            ORDER BY orden ASC, id ASC
+        ''')
+        manuales = [dict(fila) for fila in cursor.fetchall()]
+
+        if manuales:
+            cursor.close()
+            conexion.close()
+            return jsonify({
+                "ok": True,
+                "version_lanzamiento": "1.0.0",
+                "temporada": obtener_temporada_actual(),
+                "origen": "manual",
+                "promos": manuales
+            }), 200
+
         cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 6')
         apps = [dict(fila) for fila in cursor.fetchall()]
         cursor.close()
@@ -725,6 +960,7 @@ def api_store_promo():
             "ok": True,
             "version_lanzamiento": "1.0.0",
             "temporada": obtener_temporada_actual(),
+            "origen": "automatico",
             "promos": slides
         }), 200
     except Exception as e:
@@ -825,180 +1061,43 @@ def panel_promos():
                 min-height: 100vh;
             }}
             .card {{
-                background: #131620;
-                border: 1px solid #222738;
-                border-radius: 24px;
-                padding: 28px;
-                width: 100%;
-                max-width: 840px;
-                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+                background: #131620; border: 1px solid #222738; border-radius: 24px;
+                padding: 28px; width: 100%; max-width: 840px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
             }}
-            .top-bar {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                gap: 12px;
-                flex-wrap: wrap;
-                margin-bottom: 18px;
-            }}
+            .top-bar {{ display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }}
             .chip {{
-                font-size: 11px;
-                font-weight: 900;
-                letter-spacing: 0.9px;
-                text-transform: uppercase;
-                color: #07080c;
-                background: linear-gradient(90deg, #00d2ff, #a855f7);
-                padding: 4px 10px;
-                border-radius: 7px;
+                font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase;
+                color: #07080c; background: linear-gradient(90deg, #00d2ff, #a855f7); padding: 4px 10px; border-radius: 7px;
             }}
-            .stats {{
-                display: flex;
-                gap: 10px;
-                flex-wrap: wrap;
-                font-size: 12.5px;
-                color: #cbd5e1;
-            }}
-            .stat-pill {{
-                background: #1b1f2d;
-                border: 1px solid #262c40;
-                padding: 5px 11px;
-                border-radius: 999px;
-                font-weight: 700;
-            }}
+            .stats {{ display: flex; gap: 10px; flex-wrap: wrap; font-size: 12.5px; color: #cbd5e1; }}
+            .stat-pill {{ background: #1b1f2d; border: 1px solid #262c40; padding: 5px 11px; border-radius: 999px; font-weight: 700; }}
             h1 {{
-                margin: 0 0 6px 0;
-                font-size: 26px;
-                font-weight: 900;
-                letter-spacing: -0.4px;
-                background: linear-gradient(90deg, #ffffff, #00d2ff);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
+                margin: 0 0 6px 0; font-size: 26px; font-weight: 900; letter-spacing: -0.4px;
+                background: linear-gradient(90deg, #ffffff, #00d2ff); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
             }}
-            p.sub {{
-                margin: 0 0 22px 0;
-                color: #7f889c;
-                font-size: 14px;
-            }}
-            .btn-wrap {{
-                display: flex;
-                flex-direction: column;
-                gap: 11px;
-                margin-bottom: 18px;
-            }}
-            .row {{
-                display: flex;
-                gap: 12px;
-                flex-wrap: wrap;
-            }}
+            p.sub {{ margin: 0 0 22px 0; color: #7f889c; font-size: 14px; }}
+            .btn-wrap {{ display: flex; flex-direction: column; gap: 11px; margin-bottom: 18px; }}
+            .row {{ display: flex; gap: 12px; flex-wrap: wrap; }}
             input {{
-                flex: 1;
-                min-width: 220px;
-                padding: 12px 15px;
-                border-radius: 12px;
-                border: 1px solid #222738;
-                background: #1b1f2d;
-                color: #ffffff;
-                font-size: 14px;
-            }}
-            input:focus {{
-                outline: none;
-                border-color: #00d2ff;
-                box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
+                flex: 1; min-width: 220px; padding: 12px 15px; border-radius: 12px;
+                border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px;
             }}
             button.send-btn {{
-                padding: 12px 22px;
-                border-radius: 12px;
-                border: none;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
-                color: #ffffff;
-                font-weight: 800;
-                font-size: 14px;
-                cursor: pointer;
-                box-shadow: 0 6px 18px rgba(0, 210, 255, 0.25);
-                transition: transform 0.15s ease;
+                padding: 12px 22px; border-radius: 12px; border: none;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff; font-weight: 800; font-size: 14px; cursor: pointer;
             }}
-            button.send-btn:hover:not(:disabled) {{
-                transform: translateY(-1px);
-            }}
-            .progreso-box {{
-                display: none;
-                background: #0e1017;
-                border: 1px solid #262d42;
-                border-radius: 14px;
-                padding: 13px 15px;
-            }}
-            .progreso-meta {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                font-size: 13px;
-                color: #cbd5e1;
-                margin-bottom: 8px;
-                gap: 10px;
-            }}
-            .progreso-tiempo {{
-                font-family: 'Consolas', monospace;
-                color: #00d2ff;
-                font-weight: 700;
-            }}
-            .barra-track {{
-                width: 100%;
-                height: 10px;
-                background: #1b1f2d;
-                border-radius: 999px;
-                overflow: hidden;
-            }}
-            .barra-fill {{
-                height: 100%;
-                width: 12%;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff, #00e676);
-                border-radius: 999px;
-                transition: width 0.35s ease;
-            }}
-            .resultado {{
-                display: none;
-                padding: 14px 16px;
-                border-radius: 13px;
-                margin-bottom: 20px;
-                font-size: 14px;
-                font-weight: 600;
-                white-space: pre-line;
-            }}
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 8px;
-                background: #0e1017;
-                border-radius: 14px;
-                overflow: hidden;
-                border: 1px solid #222738;
-            }}
-            th, td {{
-                padding: 12px 14px;
-                border-bottom: 1px solid #1b2234;
-                text-align: left;
-                font-size: 13.5px;
-            }}
-            th {{
-                color: #9aa3b8;
-                background: #161925;
-                font-size: 11.5px;
-                text-transform: uppercase;
-                letter-spacing: 0.7px;
-            }}
+            .progreso-box {{ display: none; background: #0e1017; border: 1px solid #262d42; border-radius: 14px; padding: 13px 15px; }}
+            .progreso-meta {{ display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; gap: 10px; }}
+            .progreso-tiempo {{ font-family: 'Consolas', monospace; color: #00d2ff; font-weight: 700; }}
+            .barra-track {{ width: 100%; height: 10px; background: #1b1f2d; border-radius: 999px; overflow: hidden; }}
+            .barra-fill {{ height: 100%; width: 12%; background: linear-gradient(90deg, #0a6ef2, #00d2ff, #00e676); border-radius: 999px; transition: width 0.35s ease; }}
+            .resultado {{ display: none; padding: 14px 16px; border-radius: 13px; margin-bottom: 20px; font-size: 14px; font-weight: 600; white-space: pre-line; }}
+            table {{ width: 100%; border-collapse: collapse; margin-top: 8px; background: #0e1017; border-radius: 14px; overflow: hidden; border: 1px solid #222738; }}
+            th, td {{ padding: 12px 14px; border-bottom: 1px solid #1b2234; text-align: left; font-size: 13.5px; }}
+            th {{ color: #9aa3b8; background: #161925; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.7px; }}
             tr:last-child td {{ border-bottom: none; }}
-            .nav-links {{
-                display: flex;
-                gap: 18px;
-                margin-top: 22px;
-                flex-wrap: wrap;
-            }}
-            .volver {{
-                color: #00d2ff;
-                text-decoration: none;
-                font-weight: 700;
-                font-size: 14px;
-            }}
+            .nav-links {{ display: flex; gap: 18px; margin-top: 22px; flex-wrap: wrap; }}
+            .volver {{ color: #00d2ff; text-decoration: none; font-weight: 700; font-size: 14px; }}
         </style>
     </head>
     <body>
@@ -1026,22 +1125,14 @@ def panel_promos():
                         <span id="progresoTexto">Preparando envío...</span>
                         <span id="progresoTiempo" class="progreso-tiempo">0.0s • 12%</span>
                     </div>
-                    <div class="barra-track">
-                        <div id="barraFill" class="barra-fill"></div>
-                    </div>
+                    <div class="barra-track"><div id="barraFill" class="barra-fill"></div></div>
                 </div>
             </div>
 
             <div id="resultadoBox" class="resultado"></div>
 
             <table>
-                <thead>
-                    <tr>
-                        <th>Cuenta</th>
-                        <th>Correo de respaldo</th>
-                        <th>Estado para envío</th>
-                    </tr>
-                </thead>
+                <thead><tr><th>Cuenta</th><th>Correo de respaldo</th><th>Estado para envío</th></tr></thead>
                 <tbody>{filas_html}</tbody>
             </table>
 
@@ -1063,34 +1154,15 @@ def panel_promos():
                 const progresoTiempo = document.getElementById('progresoTiempo');
                 const barraFill = document.getElementById('barraFill');
 
-                btn.disabled = true;
-                btn.style.opacity = '0.65';
-                btn.style.cursor = 'not-allowed';
-                box.style.display = 'none';
-
-                progresoBox.style.display = 'block';
-                let ancho = 12;
-                barraFill.style.width = ancho + '%';
-                progresoTexto.textContent = 'Conectando con Diamant Cloud...';
-                progresoTiempo.textContent = `0.0s • ${{ancho}}%`;
-
+                btn.disabled = true; box.style.display = 'none'; progresoBox.style.display = 'block';
+                let ancho = 12; barraFill.style.width = ancho + '%';
                 const inicio = performance.now();
                 const crono = setInterval(() => {{
                     const segs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    if (ancho < 88) {{
-                        ancho += (ancho < 50) ? 7 : 2.5;
-                    }}
+                    if (ancho < 88) ancho += (ancho < 50) ? 7 : 2.5;
                     const pct = Math.min(Math.round(ancho), 88);
                     barraFill.style.width = pct + '%';
                     progresoTiempo.textContent = `${{segs}}s • ${{pct}}%`;
-
-                    if (segs >= 2 && segs < 6) {{
-                        progresoTexto.textContent = 'Enviando correos por API HTTPS...';
-                    }} else if (segs >= 6 && segs < 15) {{
-                        progresoTexto.textContent = 'Servidor ocupado enviando lote, sigue activo...';
-                    }} else if (segs >= 15) {{
-                        progresoTexto.textContent = 'Aún procesando en segundo plano, aguanta un toque...';
-                    }}
                 }}, 250);
 
                 try {{
@@ -1100,42 +1172,26 @@ def panel_promos():
                         body: JSON.stringify({{ admin_key: adminKey, forzar: true }})
                     }});
                     const data = await resp.json();
-
                     clearInterval(crono);
                     const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
                     barraFill.style.width = '100%';
                     progresoTiempo.textContent = `${{totalSegs}}s • 100%`;
                     progresoTexto.textContent = 'Envío finalizado';
-
                     box.style.display = 'block';
                     if (resp.ok && data.ok) {{
-                        box.style.background = 'rgba(0, 230, 118, 0.14)';
-                        box.style.border = '1px solid rgba(0, 230, 118, 0.4)';
-                        box.style.color = '#7ef9c0';
-                        const elegibles = (data.total_elegibles !== undefined) ? ` de ${{data.total_elegibles}} elegibles` : '';
-                        box.textContent = `Listo en ${{totalSegs}}s -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}}${{elegibles}}`;
+                        box.style.background = 'rgba(0, 230, 118, 0.14)'; box.style.color = '#7ef9c0';
+                        box.textContent = `Listo en ${{totalSegs}}s -> Temporada: ${{data.temporada}} | Correos enviados: ${{data.enviados}} de ${{data.total_elegibles}}`;
                     }} else {{
-                        box.style.background = 'rgba(255, 42, 85, 0.14)';
-                        box.style.border = '1px solid rgba(255, 42, 85, 0.4)';
-                        box.style.color = '#ff9bb0';
+                        box.style.background = 'rgba(255, 42, 85, 0.14)'; box.style.color = '#ff9bb0';
                         box.textContent = `Error tras ${{totalSegs}}s -> ${{data.error || 'No se pudo enviar'}}`;
                     }}
                 }} catch (err) {{
                     clearInterval(crono);
-                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    barraFill.style.width = '100%';
-                    progresoTiempo.textContent = `${{totalSegs}}s • 100%`;
-                    progresoTexto.textContent = 'Error de conexión';
-
                     box.style.display = 'block';
-                    box.style.background = 'rgba(255, 42, 85, 0.14)';
-                    box.style.border = '1px solid rgba(255, 42, 85, 0.4)';
-                    box.style.color = '#ff9bb0';
-                    box.textContent = `Error de red tras ${{totalSegs}}s -> ${{err.message}}`;
+                    box.style.background = 'rgba(255, 42, 85, 0.14)'; box.style.color = '#ff9bb0';
+                    box.textContent = `Error de red -> ${{err.message}}`;
                 }} finally {{
                     btn.disabled = false;
-                    btn.style.opacity = '1';
-                    btn.style.cursor = 'pointer';
                 }}
             }}
         </script>
@@ -1786,27 +1842,20 @@ def panel_cuentas():
         <script>
             async function accionCuenta(cuenta, tipo) {{
                 const adminKey = document.getElementById('adminKeyInput').value;
-                if (!adminKey) {{
-                    alert('Ingresa la clave de desarrollador/admin arriba primero.');
-                    return;
-                }}
+                if (!adminKey) {{ alert('Ingresa la clave de desarrollador/admin arriba primero.'); return; }}
                 const msg = tipo === 'permanente'
                     ? `¿Eliminar PERMANENTEMENTE la cuenta "${{cuenta}}"?`
                     : tipo === 'temporal'
                         ? `¿Desactivar TEMPORALMENTE la cuenta "${{cuenta}}"?`
                         : `¿Reactivar la cuenta "${{cuenta}}"?`;
                 if (!confirm(msg)) return;
-
                 const resp = await fetch('/api/diamant_account/estado_cuenta', {{
-                    method: 'POST',
-                    headers: {{ 'Content-Type': 'application/json' }},
+                    method: 'POST', headers: {{ 'Content-Type': 'application/json' }},
                     body: JSON.stringify({{ cuenta, tipo, admin_key: adminKey }})
                 }});
                 const data = await resp.json();
                 alert(data.message || 'Listo');
-                if (resp.ok && data.ok) {{
-                    location.reload();
-                }}
+                if (resp.ok && data.ok) location.reload();
             }}
         </script>
     </body>
@@ -1844,157 +1893,59 @@ def panel_update():
                 background-image:
                     radial-gradient(circle at 18% 12%, rgba(255, 159, 28, 0.10), transparent 36%),
                     radial-gradient(circle at 85% 15%, rgba(0, 210, 255, 0.08), transparent 40%);
-                color: #f4f7fb;
-                margin: 0;
-                padding: 32px 18px 56px 18px;
-                display: flex;
-                justify-content: center;
-                align-items: center;
-                min-height: 100vh;
+                color: #f4f7fb; margin: 0; padding: 32px 18px 56px 18px;
+                display: flex; justify-content: center; align-items: center; min-height: 100vh;
             }}
             .card {{
-                background: #131620;
-                border: 1px solid #222738;
-                border-radius: 24px;
-                padding: 30px;
-                width: 100%;
-                max-width: 540px;
-                box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
+                background: #131620; border: 1px solid #222738; border-radius: 24px;
+                padding: 30px; width: 100%; max-width: 560px; box-shadow: 0 18px 42px rgba(0, 0, 0, 0.48);
             }}
-            .top-row {{
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-                gap: 10px;
-                flex-wrap: wrap;
-                margin-bottom: 14px;
-            }}
+            .top-row {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 14px; }}
             .chip {{
-                font-size: 11px;
-                font-weight: 900;
-                letter-spacing: 0.9px;
-                text-transform: uppercase;
-                color: #07080c;
-                background: linear-gradient(90deg, #ff9f1c, #00d2ff);
-                padding: 4px 10px;
-                border-radius: 7px;
+                font-size: 11px; font-weight: 900; letter-spacing: 0.9px; text-transform: uppercase;
+                color: #07080c; background: linear-gradient(90deg, #ff9f1c, #00d2ff); padding: 4px 10px; border-radius: 7px;
             }}
             .ver-pill {{
-                font-family: 'Consolas', monospace;
-                font-size: 12px;
-                font-weight: 700;
-                color: #fcd34d;
-                background: rgba(255, 159, 28, 0.12);
-                border: 1px solid rgba(255, 159, 28, 0.3);
-                padding: 4px 10px;
-                border-radius: 999px;
+                font-family: 'Consolas', monospace; font-size: 12px; font-weight: 700; color: #fcd34d;
+                background: rgba(255, 159, 28, 0.12); border: 1px solid rgba(255, 159, 28, 0.3); padding: 4px 10px; border-radius: 999px;
             }}
             h2 {{
-                margin: 0 0 6px 0;
-                font-size: 24px;
-                font-weight: 900;
-                background: linear-gradient(90deg, #ffffff, #ff9f1c);
-                -webkit-background-clip: text;
-                -webkit-text-fill-color: transparent;
+                margin: 0 0 6px 0; font-size: 24px; font-weight: 900;
+                background: linear-gradient(90deg, #ffffff, #ff9f1c); -webkit-background-clip: text; -webkit-text-fill-color: transparent;
             }}
-            p.sub {{
-                margin: 0 0 22px 0;
-                color: #7f889c;
-                font-size: 13.5px;
+            p.sub {{ margin: 0 0 18px 0; color: #7f889c; font-size: 13.5px; }}
+            .modo-box {{
+                display: grid; grid-template-columns: 1fr 1fr; gap: 8px;
+                background: #0e1017; padding: 6px; border-radius: 12px; border: 1px solid #222738; margin-bottom: 16px;
             }}
+            .modo-btn {{
+                padding: 9px 10px; border-radius: 9px; border: none; background: transparent;
+                color: #9aa3b8; font-weight: 700; font-size: 12.5px; cursor: pointer;
+            }}
+            .modo-btn.active {{ background: #1f263a; color: #fff; }}
             label {{
-                display: block;
-                font-size: 11px;
-                font-weight: 800;
-                text-transform: uppercase;
-                letter-spacing: 0.8px;
-                color: #9aa3b8;
-                margin-bottom: 6px;
+                display: block; font-size: 11px; font-weight: 800; text-transform: uppercase;
+                letter-spacing: 0.8px; color: #9aa3b8; margin-bottom: 6px;
             }}
             input {{
-                width: 100%;
-                padding: 12px 14px;
-                margin-bottom: 16px;
-                border-radius: 12px;
-                border: 1px solid #222738;
-                background: #1b1f2d;
-                color: #ffffff;
-                font-size: 14px;
+                width: 100%; padding: 12px 14px; margin-bottom: 14px; border-radius: 12px;
+                border: 1px solid #222738; background: #1b1f2d; color: #ffffff; font-size: 14px;
             }}
-            input:focus {{
-                outline: none;
-                border-color: #00d2ff;
-                box-shadow: 0 0 0 3px rgba(0, 210, 255, 0.16);
+            #fechaProgramadaWrap {{ display: none; }}
+            button.submit-btn {{
+                width: 100%; padding: 13px; border-radius: 12px; border: none;
+                background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #ffffff;
+                font-weight: 800; font-size: 14.5px; cursor: pointer;
             }}
-            button {{
-                width: 100%;
-                padding: 13px;
-                border-radius: 12px;
-                border: none;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
-                color: #ffffff;
-                font-weight: 800;
-                font-size: 14.5px;
-                cursor: pointer;
-                box-shadow: 0 6px 18px rgba(0, 210, 255, 0.25);
-            }}
-            button:disabled {{
-                opacity: 0.6;
-                cursor: not-allowed;
-            }}
-            .ota-progress-box {{
-                display: none;
-                margin-top: 18px;
-                background: #0e1017;
-                border: 1px solid #262d42;
-                border-radius: 14px;
-                padding: 14px;
-            }}
-            .ota-meta {{
-                display: flex;
-                justify-content: space-between;
-                font-size: 13px;
-                color: #cbd5e1;
-                margin-bottom: 8px;
-                gap: 10px;
-            }}
-            .ota-timer {{
-                font-family: 'Consolas', monospace;
-                color: #ff9f1c;
-                font-weight: 700;
-            }}
-            .ota-track {{
-                width: 100%;
-                height: 10px;
-                background: #1b1f2d;
-                border-radius: 999px;
-                overflow: hidden;
-            }}
-            .ota-fill {{
-                height: 100%;
-                width: 0%;
-                background: linear-gradient(90deg, #ff9f1c, #00d2ff, #00e676);
-                border-radius: 999px;
-                transition: width 0.25s ease;
-            }}
-            #estado {{
-                margin-top: 10px;
-                font-size: 13px;
-                color: #cbd5e1;
-                white-space: pre-line;
-                line-height: 1.5;
-            }}
-            .links {{
-                display: flex;
-                justify-content: space-between;
-                margin-top: 20px;
-                font-size: 13.5px;
-            }}
-            .links a {{
-                color: #00d2ff;
-                text-decoration: none;
-                font-weight: 700;
-            }}
+            button.submit-btn:disabled {{ opacity: 0.6; cursor: not-allowed; }}
+            .ota-progress-box {{ display: none; margin-top: 18px; background: #0e1017; border: 1px solid #262d42; border-radius: 14px; padding: 14px; }}
+            .ota-meta {{ display: flex; justify-content: space-between; font-size: 13px; color: #cbd5e1; margin-bottom: 8px; gap: 10px; }}
+            .ota-timer {{ font-family: 'Consolas', monospace; color: #ff9f1c; font-weight: 700; }}
+            .ota-track {{ width: 100%; height: 10px; background: #1b1f2d; border-radius: 999px; overflow: hidden; }}
+            .ota-fill {{ height: 100%; width: 0%; background: linear-gradient(90deg, #ff9f1c, #00d2ff, #00e676); border-radius: 999px; transition: width 0.25s ease; }}
+            #estado {{ margin-top: 10px; font-size: 13px; color: #cbd5e1; white-space: pre-line; line-height: 1.5; }}
+            .links {{ display: flex; justify-content: space-between; margin-top: 20px; font-size: 13.5px; flex-wrap: wrap; gap: 10px; }}
+            .links a {{ color: #00d2ff; text-decoration: none; font-weight: 700; }}
         </style>
     </head>
     <body>
@@ -2003,12 +1954,22 @@ def panel_update():
                 <span class="chip">OTA Dispatcher // OS Core</span>
                 <span class="ver-pill">Actual: {version_actual}</span>
             </div>
-            <h2>Lanzar Update OTA Automática</h2>
-            <p class="sub">Fragmenta el paquete .zip en bloques seguros, súbelo a la nube y actualiza la versión.</p>
+            <h2>Lanzar Update OTA / 1.0.0</h2>
+            <p class="sub">Publica de inmediato o deja la 1.0.0 programada para salir sola cuando llegue el reloj.</p>
+
+            <div class="modo-box">
+                <button type="button" class="modo-btn active" id="btnModoAhora" onclick="setModo('ahora')">⚡ Publicar ahora</button>
+                <button type="button" class="modo-btn" id="btnModoProg" onclick="setModo('programado')">⏱️ Programar 1.0.0</button>
+            </div>
 
             <form id="formUpdate">
-                <label>Nueva Versión</label>
-                <input type="text" id="nueva_version" placeholder="Ej: 1.0.0 bf10" required>
+                <label>Versión</label>
+                <input type="text" id="nueva_version" placeholder="Ej: 1.0.0" required>
+
+                <div id="fechaProgramadaWrap">
+                    <label>Fecha y hora de estreno (hora local)</label>
+                    <input type="datetime-local" id="fecha_objetivo">
+                </div>
 
                 <label>Archivo de Actualización (.zip)</label>
                 <input type="file" id="archivo_zip" accept=".zip" required>
@@ -2016,7 +1977,7 @@ def panel_update():
                 <label>Clave de Desarrollador</label>
                 <input type="password" id="admin_key" placeholder="Contraseña de admin" required>
 
-                <button type="submit" id="btnSubir">🚀 Dividir y Publicar OTA</button>
+                <button type="submit" class="submit-btn" id="btnSubir">🚀 Dividir y Publicar OTA</button>
             </form>
 
             <div id="otaProgressBox" class="ota-progress-box">
@@ -2024,20 +1985,32 @@ def panel_update():
                     <span id="otaStatusLabel">Preparando paquete...</span>
                     <span id="otaTimerLabel" class="ota-timer">0.0s • 0%</span>
                 </div>
-                <div class="ota-track">
-                    <div id="otaProgressFill" class="ota-fill"></div>
-                </div>
+                <div class="ota-track"><div id="otaProgressFill" class="ota-fill"></div></div>
                 <div id="estado"></div>
             </div>
 
             <div class="links">
                 <a href="/">← Volver a la Tienda</a>
+                <a href="/lanzamiento" style="color:#38bdf8;">💎 Ver /lanzamiento</a>
                 <a href="/panel_promos" style="color:#a855f7;">📣 Panel Promos</a>
             </div>
         </div>
 
         <script>
             const TAMANO_PARTE = 8 * 1024 * 1024;
+            let modoActual = 'ahora';
+
+            function setModo(modo) {{
+                modoActual = modo;
+                const esProg = modo === 'programado';
+                document.getElementById('btnModoAhora').classList.toggle('active', !esProg);
+                document.getElementById('btnModoProg').classList.toggle('active', esProg);
+                document.getElementById('fechaProgramadaWrap').style.display = esProg ? 'block' : 'none';
+                document.getElementById('fecha_objetivo').required = esProg;
+                document.getElementById('btnSubir').textContent = esProg
+                    ? '⏱️ Subir y Programar Lanzamiento 1.0.0'
+                    : '🚀 Dividir y Publicar OTA';
+            }}
 
             document.getElementById("formUpdate").addEventListener("submit", async (e) => {{
                 e.preventDefault();
@@ -2045,6 +2018,7 @@ def panel_update():
                 const version = document.getElementById("nueva_version").value.trim();
                 const archivo = document.getElementById("archivo_zip").files[0];
                 const adminKey = document.getElementById("admin_key").value;
+                const fechaLocal = document.getElementById("fecha_objetivo").value;
                 const btn = document.getElementById("btnSubir");
                 const box = document.getElementById("otaProgressBox");
                 const estado = document.getElementById("estado");
@@ -2053,14 +2027,16 @@ def panel_update():
                 const fill = document.getElementById("otaProgressFill");
 
                 if (!archivo) return;
+                if (modoActual === 'programado' && !fechaLocal) {{
+                    alert('Elige la fecha y hora del estreno.');
+                    return;
+                }}
 
                 const totalPartes = Math.ceil(archivo.size / TAMANO_PARTE);
                 const urlsSubidas = [];
                 const mbTotal = (archivo.size / (1024 * 1024)).toFixed(2);
 
-                btn.disabled = true;
-                box.style.display = "block";
-                fill.style.width = "5%";
+                btn.disabled = true; box.style.display = "block"; fill.style.width = "5%";
                 label.textContent = "Fragmentando paquete OTA...";
                 estado.textContent = `Paquete: ${{mbTotal}} MB • ${{totalPartes}} parte(s)`;
 
@@ -2078,62 +2054,59 @@ def panel_update():
                         const trozo = archivo.slice(desde, hasta);
 
                         label.textContent = `Subiendo parte ${{i + 1}} de ${{totalPartes}}...`;
-                        estado.textContent = `Enviando bloque #${{i + 1}} a Cloudinary (${{mbTotal}} MB total)`;
-
                         const formData = new FormData();
                         formData.append("admin_key", adminKey);
                         formData.append("indice", String(i + 1));
                         formData.append("parte", trozo, `${{archivo.name}}.part${{i + 1}}`);
 
-                        const resp = await fetch("/subir_parte_ota", {{
-                            method: "POST",
-                            body: formData
-                        }});
+                        const resp = await fetch("/subir_parte_ota", {{ method: "POST", body: formData }});
                         const data = await resp.json();
-
-                        if (!resp.ok || !data.ok) {{
-                            throw new Error(data.error || `Error en parte ${{i + 1}}`);
-                        }}
+                        if (!resp.ok || !data.ok) throw new Error(data.error || `Error en parte ${{i + 1}}`);
                         urlsSubidas.push(data.url);
-
-                        const pctParte = Math.round(((i + 1) / totalPartes) * 88);
-                        fill.style.width = pctParte + "%";
+                        fill.style.width = Math.round(((i + 1) / totalPartes) * 88) + "%";
                     }}
 
-                    label.textContent = "Registrando versión en base de datos...";
-                    estado.textContent = "Actualizando ota_version con las partes publicadas...";
                     fill.style.width = "95%";
+                    if (modoActual === 'programado') {{
+                        label.textContent = "Guardando estreno programado...";
+                        const fechaUtcIso = new Date(fechaLocal).toISOString();
+                        const finResp = await fetch("/finalizar_lanzamiento_programado", {{
+                            method: "POST",
+                            headers: {{ "Content-Type": "application/json" }},
+                            body: JSON.stringify({{
+                                nueva_version: version,
+                                admin_key: adminKey,
+                                urls: urlsSubidas,
+                                fecha_objetivo_utc: fechaUtcIso
+                            }})
+                        }});
+                        const finData = await finResp.json();
+                        if (!finResp.ok || !finData.ok) throw new Error(finData.error || "Error al programar.");
 
-                    const finResp = await fetch("/finalizar_update_ota", {{
-                        method: "POST",
-                        headers: {{ "Content-Type": "application/json" }},
-                        body: JSON.stringify({{
-                            nueva_version: version,
-                            admin_key: adminKey,
-                            urls: urlsSubidas
-                        }})
-                    }});
-                    const finData = await finResp.json();
+                        clearInterval(reloj);
+                        fill.style.width = "100%";
+                        label.textContent = "¡Lanzamiento 1.0.0 programado!";
+                        estado.textContent = `Versión ${{version}} lista para salir sola. Redirigiendo a /lanzamiento...`;
+                        setTimeout(() => {{ window.location.href = "/lanzamiento"; }}, 1000);
+                    }} else {{
+                        label.textContent = "Registrando versión en base de datos...";
+                        const finResp = await fetch("/finalizar_update_ota", {{
+                            method: "POST",
+                            headers: {{ "Content-Type": "application/json" }},
+                            body: JSON.stringify({{ nueva_version: version, admin_key: adminKey, urls: urlsSubidas }})
+                        }});
+                        const finData = await finResp.json();
+                        if (!finResp.ok || !finData.ok) throw new Error(finData.error || "Error al finalizar.");
 
-                    if (!finResp.ok || !finData.ok) {{
-                        throw new Error(finData.error || "Error al finalizar actualización.");
+                        clearInterval(reloj);
+                        fill.style.width = "100%";
+                        label.textContent = "¡OTA publicada con éxito!";
+                        estado.textContent = `Versión ${{version}} activa. Redirigiendo...`;
+                        setTimeout(() => {{ window.location.href = "/"; }}, 900);
                     }}
-
-                    clearInterval(reloj);
-                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
-                    fill.style.width = "100%";
-                    label.textContent = "¡OTA publicada con éxito!";
-                    timerEl.textContent = `${{totalSegs}}s • 100%`;
-                    estado.textContent = `Versión ${{version}} activa (${{totalPartes}} parte(s)). Redirigiendo...`;
-
-                    setTimeout(() => {{
-                        window.location.href = "/";
-                    }}, 900);
                 }} catch (err) {{
                     clearInterval(reloj);
-                    const totalSegs = ((performance.now() - inicio) / 1000).toFixed(1);
                     label.textContent = "Falló el despliegue OTA";
-                    timerEl.textContent = `${{totalSegs}}s`;
                     estado.textContent = `❌ Error: ${{err.message}}`;
                     btn.disabled = false;
                 }}
@@ -2437,6 +2410,8 @@ def api_subir_app_diamant_ui():
         if not ok_ia:
             return jsonify({"ok": False, "error": f"Error de sintaxis C#: {err_ia}"}), 422
 
+    dup_info = detectar_duplicados_apps(nombre_candidato=nombre, codigo_candidato=codigo)
+
     ok_save, payload_or_err, status_code = _guardar_aplicacion_en_cloud(
         nombre=nombre,
         version=version,
@@ -2452,6 +2427,7 @@ def api_subir_app_diamant_ui():
     return jsonify({
         "ok": True,
         "message": "Aplicación publicada en Diamant Store",
+        "duplicados_detectados": dup_info["coincidencias_candidato"],
         "app": payload_or_err
     }), 201
 
@@ -2613,15 +2589,10 @@ def panel_apps():
         <script>
             async function borrarApp(id, nombre) {{
                 const adminKey = document.getElementById('adminKey').value.trim();
-                if (!adminKey) {{
-                    alert('Ingresa la clave de administrador primero.');
-                    return;
-                }}
+                if (!adminKey) {{ alert('Ingresa la clave de administrador primero.'); return; }}
                 if (!confirm(`¿Eliminar "${{nombre}}" (ID ${{id}}) de la nube?`)) return;
-
                 const resp = await fetch(`/api/apps/${{id}}`, {{
-                    method: 'DELETE',
-                    headers: {{ 'Content-Type': 'application/json' }},
+                    method: 'DELETE', headers: {{ 'Content-Type': 'application/json' }},
                     body: JSON.stringify({{ admin_key: adminKey }})
                 }});
                 const data = await resp.json();
@@ -2786,6 +2757,7 @@ def subir_app():
         </script>
         '''
 
+    dup_info = detectar_duplicados_apps(nombre_candidato=nombre, codigo_candidato=codigo)
     ok_save, resultado_or_err, _ = _guardar_aplicacion_en_cloud(
         nombre=nombre,
         version=version,
@@ -2796,6 +2768,8 @@ def subir_app():
         autor=autor,
     )
     if ok_save:
+        if dup_info["coincidencias_candidato"]:
+            session['aviso_duplicado'] = f"Se detectaron {len(dup_info['coincidencias_candidato'])} coincidencia(s) previa(s) para '{nombre}'."
         return redirect(url_for('pagina_web'))
     return f"<h3>{resultado_or_err}</h3>"
 
@@ -2870,10 +2844,11 @@ def obtener_codigo_app(app_id):
 if DATABASE_URL:
     inicializar_base_datos()
     iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
+    iniciar_bucle_lanzamiento(intervalo_segundos=30)
 
 if __name__ == '__main__':
     inicializar_base_datos()
     iniciar_bucle_promos_segundo_plano(intervalo_segundos=21600)
+    iniciar_bucle_lanzamiento(intervalo_segundos=30)
     puerto = int(os.environ.get("PORT", 5000))
     app.run(host='0.0.0.0', port=puerto)
-
