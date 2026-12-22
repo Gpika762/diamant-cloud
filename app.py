@@ -2986,6 +2986,90 @@ def api_eliminar_app():
         }), 200
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+@app.errorhandler(404)
+def pagina_no_encontrada(error):
+    ruta = request.path or "/"
+    if ruta.startswith("/api/"):
+        return jsonify({
+            "ok": False,
+            "error": "Endpoint no encontrado en Diamant Cloud.",
+            "ruta": ruta
+        }), 404
+
+    ruta_safe = html.escape(ruta)
+    return f"""
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>404 // Patos navegando — Diamant Cloud</title>
+        <style>
+            * {{ box-sizing: border-box; }}
+            body {{
+                margin: 0; min-height: 100vh; display: grid; place-items: center;
+                font-family: 'Segoe UI', system-ui, sans-serif; padding: 24px;
+                background:
+                    radial-gradient(circle at 20% 15%, rgba(0, 210, 255, 0.14), transparent 38%),
+                    radial-gradient(circle at 82% 80%, rgba(56, 189, 248, 0.14), transparent 42%),
+                    #05070d;
+                color: #f8fafc;
+            }}
+            .card {{
+                max-width: 620px; width: 100%;
+                background: rgba(15, 20, 34, 0.92);
+                border: 1px solid #23304a; border-radius: 24px;
+                padding: 34px 30px; box-shadow: 0 24px 60px rgba(0,0,0,0.55);
+            }}
+            .top {{ display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 18px; }}
+            .chip {{
+                font-size: 11px; font-weight: 900; letter-spacing: 1px; text-transform: uppercase;
+                padding: 5px 11px; border-radius: 999px;
+                background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35);
+            }}
+            .code {{ font-family: Consolas, monospace; font-size: 13px; color: #94a3b8; }}
+            .pond {{
+                font-size: 30px; letter-spacing: 8px; padding: 10px 14px;
+                border-radius: 14px; background: #091322; border: 1px solid #1b3150;
+                margin-bottom: 16px; text-align: center;
+            }}
+            h1 {{ margin: 0 0 10px; font-size: clamp(32px, 6.5vw, 48px); line-height: 1.05; font-weight: 900; letter-spacing: -0.03em; }}
+            h1 span {{ color: #38bdf8; }}
+            p {{ margin: 0 0 18px; color: #cbd5e1; line-height: 1.6; font-size: 15px; }}
+            .cmd {{
+                background: #090d16; border: 1px solid #1e293b; border-radius: 12px;
+                padding: 12px 14px; font-family: Consolas, monospace; font-size: 13px;
+                color: #7dd3fc; margin-bottom: 22px; overflow-x: auto;
+            }}
+            .actions {{ display: flex; gap: 10px; flex-wrap: wrap; }}
+            a.btn {{
+                text-decoration: none; padding: 12px 18px; border-radius: 12px;
+                font-weight: 800; font-size: 13.5px; display: inline-block;
+            }}
+            .primary {{ background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #050912; }}
+            .ghost {{ background: #131b2e; color: #e2e8f0; border: 1px solid #283654; }}
+        </style>
+    </head>
+    <body>
+        <div class="card">
+            <div class="top">
+                <span class="chip">Diamant Kernel Router</span>
+                <span class="code">ERR_DUCKS_404</span>
+            </div>
+            <div class="pond">🦆〰️🦆〰️🌊</div>
+            <h1><span>404</span> patos van navegando por aquí</h1>
+            <p>Esta ruta no tiene servidor ni puerto asignado; solo un escuadrón de patos patrullando el agua.</p>
+            <div class="cmd">$ diamant-router resolve "{ruta_safe}" &rarr; QUACK_NOT_FOUND</div>
+            <div class="actions">
+                <a class="btn primary" href="/">Volver a Diamant Store</a>
+                <a class="btn ghost" href="/lanzamiento">Estreno 1.0.0</a>
+                <a class="btn ghost" href="/panel_apps">Panel Apps</a>
+                <a class="btn ghost" href="/panel_promos">Panel Promos</a>
+            </div>
+        </div>
+    </body>
+    </html>
+    """, 404
 
 
 @app.route('/api/apps/<int:app_id>', methods=['DELETE'])
