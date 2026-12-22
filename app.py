@@ -881,115 +881,213 @@ def generar_carrusel_automatico(apps_lista):
 
     return slides
 
-
 def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destacadas=None):
     apps_destacadas = apps_destacadas or []
+    temp_str = str(temporada or "Normal").strip()
+    temp_low = temp_str.lower()
+
+    if "navidad" in temp_low:
+        hero_grad = "linear-gradient(135deg,#0f3d2e 0%,#0b5ed7 55%,#1d4ed8 100%)"
+        acento = "#38bdf8"
+        cta_bg = "#22c55e"
+        cta_txt = "#04130a"
+        chip_bg = "rgba(255,255,255,0.16)"
+        chip_txt = "#ffffff"
+        kicker = "EDICIÓN ESPECIAL FESTIVA"
+    elif "fin" in temp_low or "ano" in temp_low or "año" in temp_low:
+        hero_grad = "linear-gradient(135deg,#3b0764 0%,#1d4ed8 55%,#0284c7 100%)"
+        acento = "#facc15"
+        cta_bg = "#facc15"
+        cta_txt = "#111827"
+        chip_bg = "rgba(255,255,255,0.16)"
+        chip_txt = "#ffffff"
+        kicker = "CIERRE DE CICLO // 1.0.0"
+    else:
+        hero_grad = "linear-gradient(135deg,#071a3a 0%,#0a6ef2 55%,#00c2ff 100%)"
+        acento = "#38bdf8"
+        cta_bg = "#ffffff"
+        cta_txt = "#071326"
+        chip_bg = "rgba(255,255,255,0.16)"
+        chip_txt = "#ffffff"
+        kicker = "LANZAMIENTO OFICIAL"
+
     lineas_texto = [
-        "DIAMANT STORE // LANZAMIENTO 1.0.0",
-        "=" * 34,
-        f"Temporada: {temporada}",
-        f"{titulo_promo}",
+        "DIAMANT CLOUD // ESTRENO 1.0.0",
+        "=" * 40,
+        f"{kicker} — Temporada: {temp_str}",
+        titulo_promo,
         "",
         mensaje_promo,
     ]
     if apps_destacadas:
-        lineas_texto.append("")
-        lineas_texto.append("Paquetes recientes:")
+        lineas_texto.extend(["", "Módulos y apps destacadas:"])
         for item in apps_destacadas[:3]:
-            nombre_txt = item.get("nombre", "Módulo")
-            ver_txt = item.get("version", "1.0.0")
-            cat_txt = item.get("categoria") or "General"
-            lineas_texto.append(f"  - {nombre_txt} (v{ver_txt}) [{cat_txt}]")
+            lineas_texto.append(
+                f"  * {item.get('nombre', 'Módulo')} v{item.get('version', '1.0.0')} "
+                f"[{item.get('categoria') or 'General'}]"
+            )
     lineas_texto.extend([
         "",
+        "Ver Estreno 1.0.0: https://diamant-cloud.onrender.com/lanzamiento",
         "Abrir Diamant Store: https://diamant-cloud.onrender.com/",
     ])
     texto_plano = "\n".join(lineas_texto)
 
-    temp_safe = html.escape(str(temporada or "Normal"))
-    titulo_safe = html.escape(str(titulo_promo or "Lanzamiento Diamant UI 1.0.0"))
-    mensaje_safe = html.escape(str(mensaje_promo or ""))
+    temp_safe = html.escape(temp_str)
+    kicker_safe = html.escape(kicker)
+    titulo_safe = html.escape(str(titulo_promo or "Diamant UI 1.0.0 ya casi está aquí"))
+    mensaje_safe = html.escape(str(mensaje_promo or "")).replace("\n", "<br>")
 
-    acento = "#0ea5e9"
-    badge_bg = "#082f49"
-    badge_txt = "#bae6fd"
-
-    filas_apps_html = ""
-    for item in apps_destacadas[:3]:
+    tarjetas_apps_html = ""
+    for idx, item in enumerate(apps_destacadas[:3]):
         n_safe = html.escape(str(item.get("nombre", "Aplicación")))
         v_safe = html.escape(str(item.get("version", "1.0.0")))
         c_safe = html.escape(str(item.get("categoria") or "General"))
-        filas_apps_html += f"""
-        <tr>
-            <td style="padding:10px 12px;border-bottom:1px solid #1e293b;color:#f8fafc;font-size:13px;font-weight:700;">
-                {n_safe} <span style="color:#94a3b8;font-weight:500;">v{v_safe}</span>
-            </td>
-            <td style="padding:10px 12px;border-bottom:1px solid #1e293b;text-align:right;">
-                <span style="display:inline-block;padding:3px 8px;border-radius:999px;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;">
-                    {c_safe}
-                </span>
-            </td>
-        </tr>
-        """
+        desc_raw = (item.get("descripcion") or "").strip()
+        desc_safe = html.escape(desc_raw[:110] + ("..." if len(desc_raw) > 110 else "")) if desc_raw else "Paquete listo para el ecosistema Diamant OS."
+        borde_color = "#38bdf8" if idx == 0 else ("#22c55e" if idx == 1 else "#a855f7")
 
-    bloque_apps_html = ""
-    if filas_apps_html:
-        bloque_apps_html = f"""
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 22px 0;background:#090d16;border:1px solid #1e293b;border-radius:12px;border-collapse:separate;">
+        tarjetas_apps_html += f"""
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 12px 0;background:#121826;border:1px solid #243049;border-left:4px solid {borde_color};border-radius:14px;">
             <tr>
-                <td colspan="2" style="padding:10px 12px 6px 12px;font-size:11px;font-weight:800;letter-spacing:0.8px;text-transform:uppercase;color:#94a3b8;">
-                    Destacados recientes
+                <td style="padding:16px 18px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                        <tr>
+                            <td style="font-size:16px;font-weight:800;color:#ffffff;">
+                                {n_safe}
+                                <span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:#1e293b;color:{acento};font-size:11px;font-weight:700;vertical-align:middle;">
+                                    v{v_safe}
+                                </span>
+                            </td>
+                            <td style="text-align:right;vertical-align:top;">
+                                <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:#0b1220;border:1px solid #2d3b59;color:#cbd5e1;font-size:11px;font-weight:700;">
+                                    {c_safe}
+                                </span>
+                            </td>
+                        </tr>
+                    </table>
+                    <div style="margin-top:8px;font-size:13px;line-height:1.5;color:#94a3b8;">
+                        {desc_safe}
+                    </div>
                 </td>
             </tr>
-            {filas_apps_html}
         </table>
         """
 
+    bloque_apps_html = ""
+    if tarjetas_apps_html:
+        bloque_apps_html = f"""
+        <div style="margin:26px 0 6px 0;font-size:12px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:{acento};">
+            Selección destacada en la nube
+        </div>
+        <div style="margin:0 0 14px 0;font-size:14px;color:#94a3b8;">
+            Lo más reciente preparado para acompañar el salto a 1.0.0.
+        </div>
+        {tarjetas_apps_html}
+        """
+
     cuerpo_html = f"""
-    <div style="margin:0;padding:24px 12px;background-color:#06080f;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:580px;margin:0 auto;background-color:#111623;border:1px solid #222b40;border-radius:18px;overflow:hidden;">
+    <div style="margin:0;padding:28px 12px;background-color:#05070d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background-color:#0c101b;border:1px solid #1e293b;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.55);">
+            <!-- Top Brand Bar -->
             <tr>
-                <td style="height:4px;background:{acento};line-height:4px;font-size:4px;">&nbsp;</td>
-            </tr>
-            <tr>
-                <td style="padding:24px 26px 8px 26px;">
+                <td style="padding:18px 28px;background:#090d16;border-bottom:1px solid #1b2438;">
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                         <tr>
-                            <td style="font-size:12px;font-weight:800;letter-spacing:1.2px;color:{acento};text-transform:uppercase;">
-                                DIAMANT CLOUD // 1.0.0
+                            <td style="font-size:13px;font-weight:900;letter-spacing:1.6px;color:#ffffff;text-transform:uppercase;">
+                                &#9670; DIAMANT CLOUD
                             </td>
-                            <td style="text-align:right;">
-                                <span style="display:inline-block;padding:4px 10px;border-radius:999px;background:{badge_bg};color:{badge_txt};font-size:11px;font-weight:700;">
-                                    {temp_safe}
-                                </span>
+                            <td style="text-align:right;font-size:12px;font-weight:700;color:#94a3b8;">
+                                OS CORE &bull; 1.0.0
                             </td>
                         </tr>
                     </table>
                 </td>
             </tr>
+
+            <!-- Hero Banner estilo campaña grande -->
             <tr>
-                <td style="padding:6px 26px 24px 26px;">
-                    <h1 style="margin:6px 0 10px 0;font-size:22px;line-height:1.28;color:#ffffff;font-weight:800;">
+                <td style="background:{hero_grad};padding:42px 32px 38px 32px;">
+                    <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:{chip_bg};color:{chip_txt};font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:16px;">
+                        {kicker_safe} &bull; {temp_safe}
+                    </div>
+                    <h1 style="margin:0 0 14px 0;font-size:32px;line-height:1.15;font-weight:900;color:#ffffff;letter-spacing:-0.6px;">
                         {titulo_safe}
                     </h1>
-                    <p style="margin:0 0 20px 0;font-size:14px;line-height:1.6;color:#cbd5e1;">
+                    <p style="margin:0 0 26px 0;font-size:16px;line-height:1.6;color:#e2e8f0;max-width:520px;">
                         {mensaje_safe}
                     </p>
-                    {bloque_apps_html}
                     <table role="presentation" cellspacing="0" cellpadding="0">
                         <tr>
-                            <td style="border-radius:11px;background:{acento};">
-                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:12px 20px;font-size:13px;font-weight:800;color:#06080f;text-decoration:none;border-radius:11px;">
-                                    Ver Estreno 1.0.0 →
+                            <td style="border-radius:12px;background:{cta_bg};">
+                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:14px 26px;font-size:14px;font-weight:900;color:{cta_txt};text-decoration:none;border-radius:12px;">
+                                    Explorar Estreno 1.0.0 &rarr;
+                                </a>
+                            </td>
+                            <td style="width:12px;"></td>
+                            <td style="border-radius:12px;border:1px solid rgba(255,255,255,0.45);background:rgba(5,7,13,0.35);">
+                                <a href="https://diamant-cloud.onrender.com/" target="_blank" style="display:inline-block;padding:13px 20px;font-size:14px;font-weight:700;color:#ffffff;text-decoration:none;border-radius:12px;">
+                                    Abrir Tienda
                                 </a>
                             </td>
                         </tr>
                     </table>
                 </td>
             </tr>
+
+            <!-- Cuerpo principal amplio -->
             <tr>
-                <td style="padding:14px 26px;background-color:#0b0f19;border-top:1px solid #1b2234;font-size:11.5px;color:#64748b;">
-                    Mensaje automático de Diamant OS Cloud • <a href="https://diamant-cloud.onrender.com/" style="color:#94a3b8;text-decoration:none;">diamant-cloud.onrender.com</a>
+                <td style="padding:30px 32px 16px 32px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#121826;border:1px solid #222d44;border-radius:16px;margin-bottom:8px;">
+                        <tr>
+                            <td style="padding:18px 20px;width:33.3%;border-right:1px solid #222d44;text-align:center;">
+                                <div style="font-size:17px;font-weight:900;color:#ffffff;">OTA 1.0</div>
+                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Despliegue directo</div>
+                            </td>
+                            <td style="padding:18px 20px;width:33.3%;border-right:1px solid #222d44;text-align:center;">
+                                <div style="font-size:17px;font-weight:900;color:{acento};">2FA + Cloud</div>
+                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Cuenta sincronizada</div>
+                            </td>
+                            <td style="padding:18px 20px;width:33.3%;text-align:center;">
+                                <div style="font-size:17px;font-weight:900;color:#ffffff;">Zero Dupes</div>
+                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Limpieza automática</div>
+                            </td>
+                        </tr>
+                    </table>
+
+                    {bloque_apps_html}
+                </td>
+            </tr>
+
+            <!-- Caja final de cierre -->
+            <tr>
+                <td style="padding:8px 32px 32px 32px;">
+                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:linear-gradient(90deg,#131c31 0%,#172540 100%);border:1px solid #2b3c5e;border-radius:16px;">
+                        <tr>
+                            <td style="padding:22px 24px;">
+                                <div style="font-size:16px;font-weight:800;color:#ffffff;margin-bottom:6px;">
+                                    ¿Listo para la siguiente build?
+                                </div>
+                                <div style="font-size:13.5px;color:#cbd5e1;line-height:1.5;">
+                                    Revisa las novedades, consulta el contador en vivo y mantén tu entorno al día.
+                                </div>
+                            </td>
+                            <td style="padding:22px 24px;text-align:right;vertical-align:middle;white-space:nowrap;">
+                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:11px 18px;border-radius:10px;background:{acento};color:#050912;font-size:13px;font-weight:800;text-decoration:none;">
+                                    Ver reloj
+                                </a>
+                            </td>
+                        </tr>
+                    </table>
+                </td>
+            </tr>
+
+            <!-- Footer -->
+            <tr>
+                <td style="padding:20px 32px;background:#070a12;border-top:1px solid #192234;font-size:12px;color:#64748b;line-height:1.6;">
+                    Enviado por <strong style="color:#94a3b8;">Diamant Cloud</strong> &bull;
+                    <a href="https://diamant-cloud.onrender.com/" style="color:#94a3b8;text-decoration:none;">diamant-cloud.onrender.com</a><br>
+                    Recibes este aviso porque tienes una cuenta activa con correo de respaldo en Diamant OS.
                 </td>
             </tr>
         </table>
