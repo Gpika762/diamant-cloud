@@ -3047,7 +3047,6 @@ def pagina_no_encontrada(error):
                 font-weight: 800; font-size: 13.5px; display: inline-block;
             }}
             .primary {{ background: linear-gradient(90deg, #0a6ef2, #00d2ff); color: #050912; }}
-            .ghost {{ background: #131b2e; color: #e2e8f0; border: 1px solid #283654; }}
         </style>
     </head>
     <body>
@@ -3062,14 +3061,12 @@ def pagina_no_encontrada(error):
             <div class="cmd">$ diamant-router resolve "{ruta_safe}" &rarr; QUACK_NOT_FOUND</div>
             <div class="actions">
                 <a class="btn primary" href="/">Volver a Diamant Store</a>
-                <a class="btn ghost" href="/lanzamiento">Estreno 1.0.0</a>
-                <a class="btn ghost" href="/panel_apps">Panel Apps</a>
-                <a class="btn ghost" href="/panel_promos">Panel Promos</a>
             </div>
         </div>
     </body>
     </html>
     """, 404
+
 
 
 @app.route('/api/apps/<int:app_id>', methods=['DELETE'])
