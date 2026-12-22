@@ -881,27 +881,54 @@ def generar_carrusel_automatico(apps_lista):
 
     return slides
 
-def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destacadas=None):
+def detectar_temporada_correo(fecha=None):
+    hoy = fecha or datetime.now(timezone.utc)
+    mes, dia = hoy.month, hoy.day
+
+    if mes == 10 and dia >= 15:
+        return "Halloween"
+    if mes == 12 and dia <= 25:
+        return "Navidad"
+    if (mes == 12 and dia >= 26) or (mes == 1 and dia <= 5):
+        return "FinDeAno"
+    return "Normal"
+
+
+def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_destacadas=None, fecha_referencia=None):
     apps_destacadas = apps_destacadas or []
-    temp_str = str(temporada or "Normal").strip()
+    temp_str = (temporada or "").strip() or detectar_temporada_correo(fecha_referencia)
     temp_low = temp_str.lower()
 
-    if "navidad" in temp_low:
-        hero_grad = "linear-gradient(135deg,#0f3d2e 0%,#0b5ed7 55%,#1d4ed8 100%)"
-        acento = "#38bdf8"
-        cta_bg = "#22c55e"
-        cta_txt = "#04130a"
+    if "halloween" in temp_low:
+        hero_grad = "linear-gradient(135deg,#1b0b2e 0%,#4c1d95 52%,#ea580c 100%)"
+        acento = "#fb923c"
+        cta_bg = "#f97316"
+        cta_txt = "#140802"
+        chip_bg = "rgba(251,146,60,0.20)"
+        chip_txt = "#ffedd5"
+        patron_bg = "radial-gradient(circle at 88% 20%, rgba(251,146,60,0.28), transparent 36%)"
+        kicker = "EDICIÓN HALLOWEEN"
+        sub_temp = "Noche oscura, builds afiladas y cero bugs fantasma."
+    elif "navidad" in temp_low:
+        hero_grad = "linear-gradient(135deg,#0b3b2c 0%,#14532d 48%,#991b1b 100%)"
+        acento = "#4ade80"
+        cta_bg = "#fde047"
+        cta_txt = "#142218"
         chip_bg = "rgba(255,255,255,0.16)"
-        chip_txt = "#ffffff"
-        kicker = "EDICIÓN ESPECIAL FESTIVA"
+        chip_txt = "#fef9c3"
+        patron_bg = "radial-gradient(circle at 86% 18%, rgba(254,240,138,0.24), transparent 38%)"
+        kicker = "ESPECIAL NAVIDAD"
+        sub_temp = "Regalos digitales, parches listos y espíritu festivo en Diamant."
     elif "fin" in temp_low or "ano" in temp_low or "año" in temp_low:
-        hero_grad = "linear-gradient(135deg,#3b0764 0%,#1d4ed8 55%,#0284c7 100%)"
+        hero_grad = "linear-gradient(135deg,#090d1e 0%,#1e1b4b 52%,#0f766e 100%)"
         acento = "#facc15"
         cta_bg = "#facc15"
-        cta_txt = "#111827"
-        chip_bg = "rgba(255,255,255,0.16)"
-        chip_txt = "#ffffff"
-        kicker = "CIERRE DE CICLO // 1.0.0"
+        cta_txt = "#090d1e"
+        chip_bg = "rgba(250,204,21,0.18)"
+        chip_txt = "#fef08a"
+        patron_bg = "radial-gradient(circle at 86% 20%, rgba(250,204,21,0.25), transparent 36%)"
+        kicker = "CIERRE DE FIN DE AÑO"
+        sub_temp = "Cerramos el ciclo con todo y dejamos la pista lista para lo que viene."
     else:
         hero_grad = "linear-gradient(135deg,#071a3a 0%,#0a6ef2 55%,#00c2ff 100%)"
         acento = "#38bdf8"
@@ -909,7 +936,9 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
         cta_txt = "#071326"
         chip_bg = "rgba(255,255,255,0.16)"
         chip_txt = "#ffffff"
+        patron_bg = "radial-gradient(circle at 86% 20%, rgba(56,189,248,0.25), transparent 36%)"
         kicker = "LANZAMIENTO OFICIAL"
+        sub_temp = "Novedades, actualizaciones y módulos listos en Diamant Cloud."
 
     lineas_texto = [
         "DIAMANT CLOUD // ESTRENO 1.0.0",
@@ -935,6 +964,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
 
     temp_safe = html.escape(temp_str)
     kicker_safe = html.escape(kicker)
+    sub_temp_safe = html.escape(sub_temp)
     titulo_safe = html.escape(str(titulo_promo or "Diamant UI 1.0.0 ya casi está aquí"))
     mensaje_safe = html.escape(str(mensaje_promo or "")).replace("\n", "<br>")
 
@@ -945,7 +975,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
         c_safe = html.escape(str(item.get("categoria") or "General"))
         desc_raw = (item.get("descripcion") or "").strip()
         desc_safe = html.escape(desc_raw[:110] + ("..." if len(desc_raw) > 110 else "")) if desc_raw else "Paquete listo para el ecosistema Diamant OS."
-        borde_color = "#38bdf8" if idx == 0 else ("#22c55e" if idx == 1 else "#a855f7")
+        borde_color = acento if idx == 0 else ("#22c55e" if idx == 1 else "#a855f7")
 
         tarjetas_apps_html += f"""
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 12px 0;background:#121826;border:1px solid #243049;border-left:4px solid {borde_color};border-radius:14px;">
@@ -981,7 +1011,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
             Selección destacada en la nube
         </div>
         <div style="margin:0 0 14px 0;font-size:14px;color:#94a3b8;">
-            Lo más reciente preparado para acompañar el salto a 1.0.0.
+            {sub_temp_safe}
         </div>
         {tarjetas_apps_html}
         """
@@ -989,7 +1019,6 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
     cuerpo_html = f"""
     <div style="margin:0;padding:28px 12px;background-color:#05070d;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;">
         <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;margin:0 auto;background-color:#0c101b;border:1px solid #1e293b;border-radius:24px;overflow:hidden;box-shadow:0 24px 60px rgba(0,0,0,0.55);">
-            <!-- Top Brand Bar -->
             <tr>
                 <td style="padding:18px 28px;background:#090d16;border-bottom:1px solid #1b2438;">
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
@@ -997,19 +1026,17 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
                             <td style="font-size:13px;font-weight:900;letter-spacing:1.6px;color:#ffffff;text-transform:uppercase;">
                                 &#9670; DIAMANT CLOUD
                             </td>
-                            <td style="text-align:right;font-size:12px;font-weight:700;color:#94a3b8;">
-                                OS CORE &bull; 1.0.0
+                            <td style="text-align:right;font-size:12px;font-weight:700;color:{acento};">
+                                {temp_safe.upper()} &bull; 1.0.0
                             </td>
                         </tr>
                     </table>
                 </td>
             </tr>
-
-            <!-- Hero Banner estilo campaña grande -->
             <tr>
-                <td style="background:{hero_grad};padding:42px 32px 38px 32px;">
+                <td style="background:{patron_bg},{hero_grad};padding:42px 32px 38px 32px;">
                     <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:{chip_bg};color:{chip_txt};font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:16px;">
-                        {kicker_safe} &bull; {temp_safe}
+                        {kicker_safe}
                     </div>
                     <h1 style="margin:0 0 14px 0;font-size:32px;line-height:1.15;font-weight:900;color:#ffffff;letter-spacing:-0.6px;">
                         {titulo_safe}
@@ -1034,66 +1061,22 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada, apps_destac
                     </table>
                 </td>
             </tr>
-
-            <!-- Cuerpo principal amplio -->
             <tr>
-                <td style="padding:30px 32px 16px 32px;">
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:#121826;border:1px solid #222d44;border-radius:16px;margin-bottom:8px;">
-                        <tr>
-                            <td style="padding:18px 20px;width:33.3%;border-right:1px solid #222d44;text-align:center;">
-                                <div style="font-size:17px;font-weight:900;color:#ffffff;">OTA 1.0</div>
-                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Despliegue directo</div>
-                            </td>
-                            <td style="padding:18px 20px;width:33.3%;border-right:1px solid #222d44;text-align:center;">
-                                <div style="font-size:17px;font-weight:900;color:{acento};">2FA + Cloud</div>
-                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Cuenta sincronizada</div>
-                            </td>
-                            <td style="padding:18px 20px;width:33.3%;text-align:center;">
-                                <div style="font-size:17px;font-weight:900;color:#ffffff;">Zero Dupes</div>
-                                <div style="font-size:11.5px;color:#94a3b8;margin-top:3px;">Limpieza automática</div>
-                            </td>
-                        </tr>
-                    </table>
-
+                <td style="padding:30px 32px 28px 32px;">
                     {bloque_apps_html}
                 </td>
             </tr>
-
-            <!-- Caja final de cierre -->
-            <tr>
-                <td style="padding:8px 32px 32px 32px;">
-                    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:linear-gradient(90deg,#131c31 0%,#172540 100%);border:1px solid #2b3c5e;border-radius:16px;">
-                        <tr>
-                            <td style="padding:22px 24px;">
-                                <div style="font-size:16px;font-weight:800;color:#ffffff;margin-bottom:6px;">
-                                    ¿Listo para la siguiente build?
-                                </div>
-                                <div style="font-size:13.5px;color:#cbd5e1;line-height:1.5;">
-                                    Revisa las novedades, consulta el contador en vivo y mantén tu entorno al día.
-                                </div>
-                            </td>
-                            <td style="padding:22px 24px;text-align:right;vertical-align:middle;white-space:nowrap;">
-                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:11px 18px;border-radius:10px;background:{acento};color:#050912;font-size:13px;font-weight:800;text-decoration:none;">
-                                    Ver reloj
-                                </a>
-                            </td>
-                        </tr>
-                    </table>
-                </td>
-            </tr>
-
-            <!-- Footer -->
             <tr>
                 <td style="padding:20px 32px;background:#070a12;border-top:1px solid #192234;font-size:12px;color:#64748b;line-height:1.6;">
                     Enviado por <strong style="color:#94a3b8;">Diamant Cloud</strong> &bull;
-                    <a href="https://diamant-cloud.onrender.com/" style="color:#94a3b8;text-decoration:none;">diamant-cloud.onrender.com</a><br>
-                    Recibes este aviso porque tienes una cuenta activa con correo de respaldo en Diamant OS.
+                    <a href="https://diamant-cloud.onrender.com/" style="color:#94a3b8;text-decoration:none;">diamant-cloud.onrender.com</a>
                 </td>
             </tr>
         </table>
     </div>
     """
     return texto_plano, cuerpo_html
+
 
 
 def enviar_correo_promocional_brevo(destinatario, asunto, titulo_promo, mensaje_promo, temporada, apps_destacadas=None, sesion_http=None):
