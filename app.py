@@ -1409,6 +1409,21 @@ a+a{background:transparent;color:#9bdcff;border:1px solid #2b4a70}
 </body></html>"""
 
 
+def _con_aviso_betas(slides):
+    """Pone el aviso de cierre como primera diapositiva (solo hasta la fecha de corte)."""
+    if datetime.now(timezone.utc) >= FECHA_CORTE_BETAS:
+        return slides
+    aviso = {
+        "etiqueta": "⚠️ AVISO IMPORTANTE",
+        "titulo": "Las betas se desconectan el 1 de febrero",
+        "subtitulo": "Desde el 1/02/2027 las versiones beta ya no podrán conectarse. Actualiza a Diamant UI 1.0.0.",
+        "app": "",
+        "color": "#b45309",
+        "imagen": "https://picsum.photos/seed/diamantaviso/1200/360",
+    }
+    return [aviso] + slides
+
+
 @app.route('/api/store/promo', methods=['GET'])
 def api_store_promo():
     try:
@@ -1432,7 +1447,7 @@ def api_store_promo():
                 "version_lanzamiento": "1.0.0",
                 "temporada": obtener_temporada_actual(),
                 "origen": "manual",
-                "promos": manuales
+                "promos": _con_aviso_betas(manuales)
             }), 200
 
         cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 6')
@@ -1447,7 +1462,7 @@ def api_store_promo():
             "version_lanzamiento": "1.0.0",
             "temporada": obtener_temporada_actual(),
             "origen": "automatico",
-            "promos": slides
+            "promos": _con_aviso_betas(slides)
         }), 200
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
