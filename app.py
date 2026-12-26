@@ -234,6 +234,9 @@ def inicializar_base_datos():
         ''')
 
         cursor.execute('ALTER TABLE carrusel_slides ADD COLUMN IF NOT EXISTS imagen_url TEXT')
+        cursor.execute('''CREATE TABLE IF NOT EXISTS descargas (
+            id SERIAL PRIMARY KEY, clave TEXT NOT NULL,
+            fecha TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
         conexion.commit()
         cursor.close()
         conexion.close()
@@ -3408,6 +3411,96 @@ def obtener_detalle_app_api(app_id):
         return jsonify({"error": "App no encontrada"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# ===== DESCARGAS, LO MÁS POPULAR Y RESUMEN DEL AÑO =====
+# Se cuenta por nombre: al actualizar una app cambia su id, pero no pierde sus descargas
+def _registrar_descarga(app_id):
+    """Anota una descarga y devuelve la URL de la app (None si la app no existe)."""
+    conexion = conectar_db(usar_dict=True)
+    try:
+        cursor = conexion.cursor()
+        cursor.execute("SELECT nombre, url_descarga FROM aplicaciones WHERE id = %s", (app_id,))
+        fila = cursor.fetchone()
+        if not fila:
+            return None
+        cursor.execute("INSERT INTO descargas (clave) VALUES (%s)", (_normalizar_nombre_app(fila["nombre"]),))
+        conexion.commit()
+        return fila["url_descarga"] or ""
+    finally:
+        conexion.close()
+
+
+def _ranking(anio=None, limite=5):
+    """Apps ordenadas por descargas (de siempre, o de un año en hora de Chile)."""
+    conexion = conectar_db(usar_dict=True)
+    try:
+        cursor = conexion.cursor()
+        if anio:
+            cursor.execute("SELECT clave, COUNT(*) AS total FROM descargas "
+                           "WHERE EXTRACT(YEAR FROM fecha AT TIME ZONE 'America/Santiago') = %s GROUP BY clave", (anio,))
+        else:
+            cursor.execute("SELECT clave, COUNT(*) AS total FROM descargas GROUP BY clave")
+        totales = {f["clave"]: f["total"] for f in cursor.fetchall()}
+        cursor.execute("SELECT id, nombre, version, categoria, autor FROM aplicaciones ORDER BY id DESC")
+        apps = {}
+        for f in cursor.fetchall():
+            apps.setdefault(_normalizar_nombre_app(f["nombre"]), dict(f))
+    finally:
+        conexion.close()
+    lista = [dict(a, descargas=totales[k]) for k, a in apps.items() if k in totales]
+    lista.sort(key=lambda a: a["descargas"], reverse=True)
+    return lista[:limite], sum(totales.values())
+
+
+@app.route('/descargar/<int:app_id>', methods=['GET'])
+def descargar_app(app_id):
+    try:
+        url = _registrar_descarga(app_id)
+    except Exception as e:
+        print(f"Error registrando descarga: {e}")
+        return "No se pudo descargar, intenta de nuevo.", 500
+    if not url or not url.startswith("http"):
+        return "Aplicación sin archivo para descargar.", 404
+    return redirect(url)
+
+
+@app.route('/api/apps/<int:app_id>/instalada', methods=['POST'])
+def api_app_instalada(app_id):
+    try:
+        if _registrar_descarga(app_id) is None:
+            return jsonify({"ok": False, "error": "App no encontrada"}), 404
+        return jsonify({"ok": True}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/apps/populares', methods=['GET'])
+def api_apps_populares():
+    try:
+        lista, _ = _ranking()
+        return jsonify({"ok": True, "apps": lista}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/api/resumen/<int:anio>', methods=['GET'])
+def api_resumen_anual(anio):
+    try:
+        top, total = _ranking(anio)
+        conexion = conectar_db()
+        try:
+            cursor = conexion.cursor()
+            cursor.execute("SELECT COUNT(*) FROM aplicaciones WHERE EXTRACT(YEAR FROM fecha_subida) = %s", (anio,))
+            publicadas = cursor.fetchone()[0]
+            cursor.execute("SELECT COUNT(*) FROM usuarios")
+            cuentas = cursor.fetchone()[0]
+        finally:
+            conexion.close()
+        return jsonify({"ok": True, "anio": anio, "descargas": total, "top": top,
+                        "apps_publicadas": publicadas, "cuentas_totales": cuentas}), 200
+    except Exception as e:
+        return jsonify({"ok": False, "error": str(e)}), 500
 
 
 @app.route('/api/apps/<int:app_id>/codigo', methods=['GET'])
