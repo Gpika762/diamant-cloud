@@ -1,572 +1,193 @@
 <!DOCTYPE html>
 <html lang="es">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Diamant Store // Ecosistema en la Nube</title>
-    <style>
-        :root {
-            --bg-main: #07080c;
-            --bg-surface: #0e1017;
-            --bg-card: #131620;
-            --bg-input: #1b1f2d;
-            --primary: #00d2ff;
-            --primary-deep: #0a6ef2;
-            --accent: #a855f7;
-            --success: #00e676;
-            --danger: #ff2a55;
-            --danger-glow: rgba(255, 42, 85, 0.28);
-            --text-main: #f4f7fb;
-            --text-muted: #7f889c;
-            --border: #222738;
-            --ota-color: #ff9f1c;
-        }
-
-        * { box-sizing: border-box; }
-
-        body {
-            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-            background-color: var(--bg-main);
-            background-image:
-                radial-gradient(circle at 15% 10%, rgba(0, 210, 255, 0.08), transparent 36%),
-                radial-gradient(circle at 85% 18%, rgba(168, 85, 247, 0.08), transparent 40%),
-                linear-gradient(to bottom, rgba(10, 110, 242, 0.03), transparent 220px);
-            color: var(--text-main);
-            margin: 0;
-            padding: 0;
-            min-height: 100vh;
-        }
-
-        nav {
-            background-color: rgba(11, 13, 20, 0.84);
-            backdrop-filter: blur(14px);
-            position: sticky;
-            top: 0;
-            border-bottom: 1px solid rgba(0, 210, 255, 0.14);
-            z-index: 100;
-            padding: 14px 28px;
-        }
-
-        .nav-container {
-            max-width: 1240px;
-            margin: 0 auto;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-
-        .logo {
-            font-size: 20px;
-            font-weight: 900;
-            color: var(--primary);
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            letter-spacing: -0.4px;
-            text-shadow: 0 0 18px rgba(0, 210, 255, 0.25);
-        }
-
-        .logo-chip {
-            font-size: 10px;
-            font-weight: 800;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-            color: var(--bg-main);
-            background: linear-gradient(90deg, var(--primary), var(--accent));
-            padding: 3px 7px;
-            border-radius: 6px;
-        }
-
-        .logo span { color: var(--text-main); font-weight: 500; }
-
-        .nav-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-
-        .nav-tabs {
-            display: flex;
-            gap: 8px;
-            flex-wrap: wrap;
-            background: rgba(255, 255, 255, 0.02);
-            padding: 4px;
-            border-radius: 13px;
-            border: 1px solid var(--border);
-        }
-
-        .tab-btn, .nav-link-pill {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 13.5px;
-            font-weight: 700;
-            padding: 8px 14px;
-            border-radius: 10px;
-            cursor: pointer;
-            text-decoration: none;
-            transition: all 0.22s ease;
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .tab-btn:hover, .nav-link-pill:hover { color: var(--text-main); background-color: rgba(255, 255, 255, 0.06); }
-        .tab-btn.active { color: #07080c; background: linear-gradient(90deg, var(--primary), #6ee7ff); box-shadow: 0 2px 14px rgba(0, 210, 255, 0.32); }
-
-        .nav-link-pill {
-            border: 1px solid rgba(168, 85, 247, 0.35);
-            background: rgba(168, 85, 247, 0.1);
-            color: #d8b4fe;
-        }
-
-        .user-badge {
-            font-size: 12.5px;
-            color: var(--success);
-            font-weight: 700;
-            background: rgba(0, 230, 118, 0.1);
-            border: 1px solid rgba(0, 230, 118, 0.28);
-            padding: 6px 12px;
-            border-radius: 999px;
-        }
-
-        .logout-link { color: var(--text-muted); text-decoration: none; font-size: 13px; font-weight: 600; }
-        .logout-link:hover { color: var(--danger); }
-
-        .main-container { max-width: 1240px; margin: 34px auto 60px auto; padding: 0 22px; }
-
-        .notice-banner {
-            background: rgba(0, 210, 255, 0.1);
-            border: 1px solid rgba(0, 210, 255, 0.35);
-            color: #bae6fd;
-            padding: 12px 16px;
-            border-radius: 14px;
-            margin-bottom: 20px;
-            font-size: 13.5px;
-            font-weight: 600;
-        }
-
-        .header-section {
-            margin-bottom: 26px;
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-end;
-            gap: 16px;
-            flex-wrap: wrap;
-        }
-
-        h1 {
-            font-size: 34px;
-            font-weight: 900;
-            margin: 0 0 6px 0;
-            letter-spacing: -0.7px;
-            background: linear-gradient(90deg, #ffffff 15%, var(--primary) 75%, var(--accent) 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-        }
-
-        .sub { color: var(--text-muted); font-size: 14.5px; margin: 0; }
-
-        .live-status {
-            display: inline-flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 12px;
-            font-weight: 700;
-            color: #cbd5e1;
-            background: var(--bg-card);
-            border: 1px solid var(--border);
-            padding: 7px 13px;
-            border-radius: 999px;
-        }
-
-        .live-dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--success);
-            box-shadow: 0 0 10px var(--success);
-            animation: pulseDot 1.8s infinite;
-        }
-
-        .promo-carousel {
-            position: relative;
-            border-radius: 24px;
-            padding: 28px 30px;
-            margin-bottom: 28px;
-            overflow: hidden;
-            background: linear-gradient(125deg, rgba(0, 210, 255, 0.15) 0%, rgba(19, 22, 32, 0.96) 46%, rgba(168, 85, 247, 0.16) 100%);
-            border: 1px solid rgba(0, 210, 255, 0.28);
-            box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.08);
-        }
-
-        .promo-glow-orb {
-            position: absolute;
-            right: -60px;
-            top: -60px;
-            width: 240px;
-            height: 240px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(0, 210, 255, 0.22), transparent 70%);
-            pointer-events: none;
-        }
-
-        .promo-inner { position: relative; z-index: 2; transition: opacity 0.25s ease, transform 0.25s ease; }
-        .promo-inner.switching { opacity: 0.2; transform: translateY(4px); }
-
-        .promo-top-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-        .promo-meta-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
-
-        .promo-tag {
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            background: linear-gradient(90deg, rgba(0, 210, 255, 0.22), rgba(168, 85, 247, 0.22));
-            color: #7dd3fc;
-            border: 1px solid rgba(125, 211, 252, 0.35);
-            padding: 5px 12px;
-            border-radius: 8px;
-            font-size: 11px;
-            font-weight: 900;
-            letter-spacing: 1px;
-            text-transform: uppercase;
-        }
-
-        .promo-slide-index {
-            font-family: 'Consolas', monospace;
-            font-size: 12px;
-            color: var(--primary);
-            background: rgba(0, 210, 255, 0.08);
-            border: 1px solid rgba(0, 210, 255, 0.2);
-            padding: 3px 9px;
-            border-radius: 6px;
-        }
-
-        .promo-season {
-            font-size: 12px;
-            color: #cbd5e1;
-            font-weight: 700;
-            background: rgba(255, 255, 255, 0.05);
-            padding: 5px 12px;
-            border-radius: 999px;
-            border: 1px solid var(--border);
-        }
-
-        .promo-content { display: flex; justify-content: space-between; align-items: center; gap: 24px; flex-wrap: wrap; }
-        .promo-title { margin: 0 0 8px 0; font-size: 26px; font-weight: 900; letter-spacing: -0.4px; color: #ffffff; }
-        .promo-subtitle { margin: 0; font-size: 14.5px; color: #b8c2d4; max-width: 710px; line-height: 1.55; }
-        .promo-actions { display: flex; align-items: center; gap: 10px; }
-
-        .promo-btn {
-            background: linear-gradient(90deg, var(--primary-deep), var(--primary));
-            color: #ffffff;
-            border: none;
-            padding: 11px 18px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 800;
-            cursor: pointer;
-        }
-
-        .promo-nav-btn {
-            background-color: rgba(255, 255, 255, 0.06);
-            color: var(--text-main);
-            border: 1px solid rgba(255, 255, 255, 0.14);
-            width: 38px;
-            height: 38px;
-            border-radius: 11px;
-            font-size: 17px;
-            font-weight: bold;
-            cursor: pointer;
-        }
-
-        .promo-footer { position: relative; z-index: 2; margin-top: 20px; display: flex; align-items: center; gap: 16px; }
-        .promo-progress-track { flex: 1; height: 4px; background: rgba(255, 255, 255, 0.09); border-radius: 999px; overflow: hidden; }
-        .promo-progress-fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--primary), var(--accent)); transition: width 0.12s linear; }
-        .promo-dots { display: flex; gap: 7px; align-items: center; }
-        .promo-dot { width: 9px; height: 9px; border-radius: 50%; background-color: rgba(255, 255, 255, 0.22); border: none; padding: 0; cursor: pointer; }
-        .promo-dot.active { width: 26px; border-radius: 999px; background: linear-gradient(90deg, var(--primary), var(--accent)); }
-
-        .store-toolbar { display: flex; gap: 12px; margin-bottom: 24px; flex-wrap: wrap; }
-        .store-search-input { flex: 1; min-width: 240px; padding: 12px 16px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 13px; color: var(--text-main); font-size: 14px; }
-        .store-filter-select { width: 210px; padding: 12px 14px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 13px; color: var(--text-main); font-size: 13.5px; font-weight: 600; }
-
-        .ota-monitor-card {
-            background: linear-gradient(125deg, rgba(255, 159, 28, 0.12), rgba(19, 22, 32, 0.92));
-            border: 1px solid rgba(255, 159, 28, 0.3);
-            border-radius: 20px;
-            padding: 18px 22px;
-            margin-bottom: 26px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 14px;
-        }
-
-        .ota-info-layout { display: flex; align-items: center; gap: 15px; }
-        .ota-icon-badge { width: 46px; height: 46px; background-color: rgba(255, 159, 28, 0.16); border: 1px solid rgba(255, 159, 28, 0.35); color: var(--ota-color); font-size: 13px; display: flex; align-items: center; justify-content: center; border-radius: 13px; font-weight: 900; }
-        .ota-server-tag { background-color: rgba(0, 0, 0, 0.35); padding: 8px 13px; border-radius: 10px; font-size: 12.5px; font-family: 'Consolas', monospace; color: #fcd34d; border: 1px solid rgba(255, 159, 28, 0.25); }
-
-        .store-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(315px, 1fr)); gap: 20px; }
-
-        .app-card {
-            background-color: var(--bg-card);
-            border: 1px solid var(--border);
-            border-radius: 20px;
-            padding: 20px;
-            display: flex;
-            flex-direction: column;
-            justify-content: space-between;
-            transition: transform 0.22s ease, border-color 0.22s ease;
-        }
-
-        .app-card:hover { transform: translateY(-5px); border-color: rgba(0, 210, 255, 0.45); }
-
-        .card-top { display: flex; gap: 15px; margin-bottom: 14px; }
-        .app-icon { width: 54px; height: 54px; background: linear-gradient(135deg, var(--primary-deep), var(--primary), var(--accent)); border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 22px; font-weight: 900; color: #ffffff; flex-shrink: 0; }
-        .app-title { font-size: 17px; font-weight: 800; margin: 0 0 3px 0; }
-        .app-title a { color: var(--text-main); text-decoration: none; }
-        .app-meta { display: flex; align-items: center; gap: 7px; margin-top: 2px; }
-        .badge { background-color: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.08); padding: 2px 8px; border-radius: 6px; font-size: 11px; font-weight: 600; color: #cbd5e1; }
-        .version { color: var(--success); font-size: 12px; font-weight: 800; font-family: 'Consolas', monospace; }
-        .app-desc { color: #9aa3b8; font-size: 13.5px; line-height: 1.52; margin: 0 0 18px 0; flex-grow: 1; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-        .card-actions { display: flex; gap: 8px; flex-wrap: wrap; }
-
-        .download-btn { flex-grow: 1; background-color: var(--bg-input); color: var(--text-main); text-decoration: none; text-align: center; padding: 10px 14px; border-radius: 12px; font-size: 13px; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.06); }
-        .btn-secondary { background-color: rgba(255, 255, 255, 0.05); color: #cbd5e1; text-decoration: none; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 700; text-align: center; border: 1px solid rgba(255, 255, 255, 0.06); }
-        .btn-delete { background-color: rgba(255, 42, 85, 0.12); color: var(--danger); text-decoration: none; padding: 10px 12px; border-radius: 12px; font-size: 13px; font-weight: 800; border: 1px solid rgba(255, 42, 85, 0.25); }
-
-        .ide-container { display: grid; grid-template-columns: 335px 1fr; gap: 28px; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px; padding: 28px; }
-        .ide-sidebar { border-right: 1px solid var(--border); padding-right: 22px; display: flex; flex-direction: column; justify-content: space-between; }
-        .form-group { margin-bottom: 16px; }
-        label { display: block; font-size: 11px; font-weight: 800; color: var(--text-muted); margin-bottom: 7px; text-transform: uppercase; letter-spacing: 0.9px; }
-        input, select, textarea { width: 100%; padding: 11px 14px; background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 12px; color: var(--text-main); font-size: 13.5px; }
-        .code-editor { font-family: 'Consolas', 'Courier New', monospace; background-color: #05070c; color: #22ff88; border: 1px solid #1e2638; padding: 20px; border-radius: 14px; height: 520px; resize: none; font-size: 14px; line-height: 1.6; }
-        .submit-btn { background: linear-gradient(90deg, var(--primary-deep), var(--primary)); color: white; border: none; padding: 14px; width: 100%; border-radius: 12px; font-size: 14.5px; font-weight: 800; cursor: pointer; margin-top: 10px; }
-
-        .account-panel-card { max-width: 820px; margin: 0 auto; background-color: var(--bg-card); border: 1px solid var(--border); border-radius: 24px; padding: 30px; }
-        .account-status-box { background-color: var(--bg-input); border: 1px solid var(--border); border-radius: 14px; padding: 16px; margin-bottom: 22px; font-size: 13.5px; line-height: 1.65; }
-        .account-actions-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
-        .btn-warn-temp { background-color: rgba(255, 159, 28, 0.15); color: var(--ota-color); border: 1px solid rgba(255, 159, 28, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
-        .btn-danger-perm { background-color: rgba(255, 42, 85, 0.15); color: var(--danger); border: 1px solid rgba(255, 42, 85, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
-        .btn-ok-act { background-color: rgba(0, 230, 118, 0.15); color: var(--success); border: 1px solid rgba(0, 230, 118, 0.4); padding: 11px 13px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer; }
-
-        .suspect-toolbar { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 18px; }
-        .suspect-toolbar input { flex: 1; min-width: 220px; }
-        .suspect-table { width: 100%; border-collapse: collapse; background: var(--bg-surface); border-radius: 14px; overflow: hidden; border: 1px solid var(--border); }
-        .suspect-table th, .suspect-table td { padding: 12px 14px; border-bottom: 1px solid var(--border); text-align: left; font-size: 13px; }
-        .suspect-table th { background: #161925; color: var(--text-muted); text-transform: uppercase; font-size: 11px; }
-        .reason-pill { display: inline-block; background: rgba(255, 159, 28, 0.14); color: #fcd34d; border: 1px solid rgba(255, 159, 28, 0.35); padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700; margin-right: 4px; }
-
-        .account-feedback { margin-top: 16px; padding: 12px 14px; border-radius: 12px; font-size: 13px; display: none; }
-        .auth-box { background: var(--bg-card); border: 1px solid var(--border); padding: 35px; border-radius: 24px; max-width: 410px; margin: 50px auto; text-align: center; }
-        .auth-btn-register { background: none; border: none; color: var(--primary); cursor: pointer; font-size: 13.5px; font-weight: 700; margin-top: 15px; }
-        .hidden { display: none !important; }
-        .empty-state { grid-column: 1 / -1; text-align: center; padding: 60px 20px; color: var(--text-muted); border: 2px dashed var(--border); border-radius: 20px; }
-
-        .cyber-modal-overlay { position: fixed; inset: 0; background-color: rgba(4, 5, 10, 0.86); backdrop-filter: blur(8px); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; }
-        .cyber-modal-overlay.active { opacity: 1; pointer-events: auto; }
-        .cyber-modal { background-color: #14060b; border: 2px solid var(--danger); box-shadow: 0 0 36px var(--danger-glow); border-radius: 20px; width: 90%; max-width: 600px; padding: 28px; }
-        .cyber-header { display: flex; align-items: center; gap: 12px; color: var(--danger); font-size: 19px; font-weight: 900; margin-bottom: 14px; text-transform: uppercase; }
-        .cyber-body-text { color: #e5e7eb; font-size: 14px; margin-bottom: 18px; line-height: 1.55; }
-        .cyber-console { font-family: 'Consolas', 'Courier New', monospace; background-color: #050204; border-left: 4px solid var(--danger); color: #ffb3c1; padding: 15px; border-radius: 10px; font-size: 13px; line-height: 1.6; overflow-x: auto; max-height: 200px; white-space: pre-wrap; margin-bottom: 22px; }
-        .cyber-btn { background-color: var(--danger); color: white; border: none; padding: 11px 22px; font-size: 13.5px; font-weight: 800; border-radius: 10px; cursor: pointer; float: right; }
-
-        @keyframes pulseDot { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.25); opacity: 0.65; } }
-        @media (max-width: 880px) {
-            .ide-container { grid-template-columns: 1fr; }
-            .ide-sidebar { border-right: none; border-bottom: 1px solid var(--border); padding-right: 0; padding-bottom: 20px; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Diamant Store // Diamant UI 1.0.0</title>
+<style>
+:root{--bg:#07080c;--card:#131620;--input:#1b1f2d;--blue:#00d2ff;--deep:#0a6ef2;--violet:#a855f7;--ok:#00e676;--bad:#ff2a55;--warn:#ff9f1c;--text:#f4f7fb;--muted:#8b94a8;--line:#222738}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;font-family:'Segoe UI',system-ui,sans-serif;color:var(--text);background:radial-gradient(circle at 15% 10%,#00d2ff14,transparent 36%),radial-gradient(circle at 85% 18%,#a855f714,transparent 40%),var(--bg)}
+nav{position:sticky;top:0;z-index:100;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 28px;background:#0b0d14e8;border-bottom:1px solid #00d2ff24}
+.logo{font-size:20px;font-weight:900;color:var(--blue)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+a{color:var(--blue)}
+button,.btn{font:700 13px 'Segoe UI',sans-serif;padding:10px 14px;border-radius:12px;border:1px solid #ffffff14;background:var(--input);color:var(--text);cursor:pointer;text-decoration:none;text-align:center}
+.tab-btn{background:none;border:0;color:var(--muted)}
+.tab-btn.active,.primary{background:linear-gradient(90deg,var(--deep),var(--blue));color:#fff}
+.danger{color:var(--bad);border-color:#ff2a5566}
+.warn{color:var(--warn);border-color:#ff9f1c66}
+.good{color:var(--ok);border-color:#00e67666}
+main{max-width:1240px;margin:30px auto 60px;padding:0 22px}
+h1{font-size:34px;margin:0 0 6px;letter-spacing:-.7px}
+.muted{color:var(--muted)}
+.box{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;margin-bottom:22px}
+.notice{border-color:#00d2ff59;background:#00d2ff17;color:#bae6fd}
+.hidden{display:none!important}
+#promoCarousel{min-height:270px;display:flex;flex-direction:column;justify-content:space-between;gap:18px;border-radius:24px;padding:28px;background:#131a2b center/cover;text-shadow:0 2px 10px #000}
+#promoTitle{margin:6px 0;font-size:28px}
+#promoSubtitle{margin:0;max-width:700px;line-height:1.5;color:#dbe3f1}
+.dot{width:10px;height:10px;padding:0;border-radius:99px;background:#ffffff55}
+.dot.active{width:28px;background:var(--blue)}
+input,select,textarea{width:100%;padding:11px 14px;border-radius:12px;border:1px solid var(--line);background:var(--input);color:var(--text);font-size:14px}
+.toolbar{display:flex;gap:12px;flex-wrap:wrap;margin:22px 0}
+.toolbar input{flex:1;min-width:220px}
+.toolbar select{width:220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:20px}
+.app-card{display:flex;flex-direction:column;justify-content:space-between;margin:0}
+.app-card:hover{border-color:#00d2ff73}
+.icon{width:54px;height:54px;flex-shrink:0;display:grid;place-items:center;border-radius:15px;font-size:22px;font-weight:900;background:linear-gradient(135deg,var(--deep),var(--blue),var(--violet))}
+.app-card h3{margin:0 0 4px;font-size:17px}
+.app-card h3 a{color:var(--text);text-decoration:none}
+.desc{color:#9aa3b8;font-size:13.5px;line-height:1.5;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+label{display:block;margin:12px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
+textarea.code{height:480px;font:14px/1.6 Consolas,monospace;background:#05070c;color:#22ff88}
+.ide{display:grid;grid-template-columns:320px 1fr;gap:24px}
+.narrow{max-width:820px;margin:0 auto}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}
+#errorModal{position:fixed;inset:0;z-index:200;display:grid;place-items:center;padding:20px;background:#04050ae0}
+#errorModal .box{max-width:600px;width:100%;border-color:var(--bad)}
+pre{white-space:pre-wrap;color:#ffb3c1}
+@media(max-width:880px){.ide{grid-template-columns:1fr}}
+</style>
 </head>
 <body>
 
-    <div id="errorModalOverlay" class="cyber-modal-overlay">
-        <div class="cyber-modal">
-            <div class="cyber-header"><span>⚠️ Diamant OS Cloud Reviewer</span></div>
-            <p class="cyber-body-text">Se ha interceptado un error de sintaxis crítica al procesar tu código fuente. El motor de compilación en la nube ha detenido la subida de manera preventiva:</p>
-            <div id="errorConsoleMessage" class="cyber-console">Error al parsear el árbol de sintaxis de C#.</div>
-            <button class="cyber-btn" onclick="closeErrorModal()">Regresar al Editor</button>
-        </div>
+<div id="errorModal" class="hidden">
+  <div class="box">
+    <h3>⚠️ Diamant OS Cloud Reviewer</h3>
+    <p>Se encontró un error de sintaxis en tu código y la subida se detuvo.</p>
+    <pre id="errorMsg"></pre>
+    <button onclick="document.getElementById('errorModal').classList.add('hidden')">Volver al editor</button>
+  </div>
+</div>
+
+<nav>
+  <div class="logo">💎 Diamant Cloud Store</div>
+  <div class="row">
+    <button class="tab-btn active" onclick="switchTab('tienda',this)">🛍️ Explorar tienda</button>
+    <button class="tab-btn" onclick="switchTab('developer',this)">🛠️ Consola Dev</button>
+    {% if usuario %}
+      <button class="tab-btn" onclick="switchTab('cuentas',this)">🔐 Cuentas</button>
+      <button class="tab-btn" onclick="switchTab('sospechosas',this)">🕵️ Sospechosas</button>
+    {% endif %}
+    <a class="btn" href="/diamant-ui">💎 Diamant UI 1.0.0</a>
+    {% if usuario %}
+      <span class="good">@{{ usuario }}</span>
+      <a href="/logout">Salir</a>
+    {% endif %}
+  </div>
+</nav>
+
+<main>
+  {% if aviso_duplicado %}<div class="box notice">🤖 {{ aviso_duplicado }}</div>{% endif %}
+
+  <div id="view-tienda">
+    <h1>Diamant UI 1.0.0 ya está aquí 🎉</h1>
+    <p class="muted">La tienda oficial de apps y módulos del ecosistema Diamant.</p>
+    <div class="box notice">Las versiones beta dejan de conectarse el 1 de febrero de 2027. <a href="/diamant-ui">Actualiza a Diamant UI 1.0.0</a></div>
+
+    <div id="promoCarousel" class="box" onmouseenter="pausado=true" onmouseleave="pausado=false">
+      <div>
+        <strong id="promoTag" style="color:var(--blue)">Destacado</strong>
+        <span id="promoSeason" class="muted"></span>
+        <h2 id="promoTitle">Novedades en Diamant Store</h2>
+        <p id="promoSubtitle">Cargando destacados...</p>
+      </div>
+      <div class="row">
+        <button onclick="moverPromo(-1)" title="Anterior">‹</button>
+        <button onclick="moverPromo(1)" title="Siguiente">›</button>
+        <button class="primary" onclick="verAppPromo()">Explorar app</button>
+        <span id="promoDots" class="row"></span>
+      </div>
     </div>
 
-    <nav>
-        <div class="nav-container">
-            <div class="logo">
-                <span>Diamant</span> <span>Cloud Store</span>
-                <span class="logo-chip">OS CORE</span>
+    {% if usuario %}
+    <div class="box row" style="margin-top:22px;justify-content:space-between">
+      <div><strong class="warn">Actualizaciones del sistema (OTA)</strong><br><span class="muted">Versión publicada en /version.txt</span></div>
+      <a href="/update.zip" download class="btn warn">📥 Descargar update.zip</a>
+    </div>
+    {% endif %}
+
+    <div class="toolbar">
+      <input type="text" id="buscar" placeholder="Buscar app, autor o función..." oninput="filtrarTienda()">
+      <select id="categoria" onchange="filtrarTienda()">
+        <option value="">Todas las categorías</option>
+        <option value="Juegos">🎮 Juegos</option>
+        <option value="Multimedia">🎬 Multimedia</option>
+        <option value="Sistema">⚙️ Sistema</option>
+        <option value="Utilidades">🔧 Utilidades</option>
+        <option value="Herramientas">🧮 Herramientas</option>
+      </select>
+    </div>
+
+    <div class="grid" id="storeGrid">
+      {% for app in aplicaciones %}
+      <div class="box app-card" data-categoria="{{ app.categoria or '' }}" data-texto="{{ ((app.nombre or '') ~ ' ' ~ (app.descripcion or '') ~ ' ' ~ (app.autor or '') ~ ' ' ~ (app.version or '')) | lower }}">
+        <div>
+          <div class="row" style="flex-wrap:nowrap">
+            <div class="icon">{{ app.nombre[0] | upper }}</div>
+            <div>
+              <h3><a href="/app/{{ app.id }}">{{ app.nombre }}</a></h3>
+              <span class="muted">{{ app.categoria }} · v{{ app.version }}<br>Autor: {{ app.autor }}</span>
             </div>
-            <div class="nav-right">
-                <div class="nav-tabs">
-                    <button class="tab-btn active" onclick="switchTab('tienda', this)">🛍️ Explorar Tienda</button>
-                    <button class="tab-btn" onclick="switchTab('developer', this)">🛠️ Consola Dev</button>
-                    {% if usuario %}
-                        <button class="tab-btn" onclick="switchTab('cuentas', this)">🔐 Cuentas</button>
-                        <button class="tab-btn" onclick="switchTab('sospechosas', this)">🕵️ Sospechosas</button>
-                    {% endif %}
-                </div>
-                <a href="/lanzamiento" class="nav-link-pill">💎 Estreno 1.0.0</a>
-                {% if usuario %}
-                    <span class="user-badge">@{{ usuario }}</span>
-                    <a href="/logout" class="logout-link">Salir</a>
-                {% endif %}
-            </div>
+          </div>
+          <p class="desc">{{ app.descripcion }}</p>
         </div>
-    </nav>
-
-    <div class="main-container">
-        {% if aviso_duplicado %}
-        <div class="notice-banner">🤖 {{ aviso_duplicado }}</div>
-        {% endif %}
-
-        <div id="view-tienda">
-            <div class="header-section">
-                <div>
-                    <h1>Nube en Producción Real ☁️</h1>
-                    <p class="sub">Repositorio oficial de paquetes binarios y módulos para el ecosistema Diamant.</p>
-                </div>
-                <div class="live-status">
-                    <span class="live-dot"></span>
-                    <span>DIAMANT CLOUD ONLINE</span>
-                </div>
-            </div>
-
-            <div id="promoCarousel" class="promo-carousel" onmouseenter="pausarAutoPromo(true)" onmouseleave="pausarAutoPromo(false)">
-                <div class="promo-glow-orb"></div>
-                <div id="promoInner" class="promo-inner">
-                    <div class="promo-top-row">
-                        <div class="promo-meta-left">
-                            <span id="promoTag" class="promo-tag">DESTACADO</span>
-                            <span id="promoSlideIndex" class="promo-slide-index">01 / 01</span>
-                        </div>
-                        <span id="promoSeason" class="promo-season">Temporada: Sincronizando...</span>
-                    </div>
-                    <div class="promo-content">
-                        <div>
-                            <h2 id="promoTitle" class="promo-title">Novedades en Diamant Store</h2>
-                            <p id="promoSubtitle" class="promo-subtitle">Cargando destacados desde Diamant Cloud...</p>
-                        </div>
-                        <div class="promo-actions">
-                            <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(-1)" title="Anterior">‹</button>
-                            <button type="button" class="promo-nav-btn" onclick="moverSlidePromo(1)" title="Siguiente">›</button>
-                            <button type="button" id="promoActionBtn" class="promo-btn" onclick="irAppPromoActual()">Explorar app →</button>
-                        </div>
-                    </div>
-                </div>
-                <div class="promo-footer">
-                    <div class="promo-progress-track"><div id="promoProgressFill" class="promo-progress-fill"></div></div>
-                    <div id="promoDots" class="promo-dots"></div>
-                </div>
-            </div>
-
-            {% if usuario %}
-            <div class="ota-monitor-card">
-                <div class="ota-info-layout">
-                    <div class="ota-icon-badge">OTA</div>
-                    <div>
-                        <h4 style="margin: 0 0 4px 0; font-size: 15px; color: var(--ota-color);">Canal de Distribución de Sistema</h4>
-                        <p style="margin: 0; font-size: 13px; color: var(--text-muted);">Servidor de actualizaciones en segundo plano listo para AjustesControl.cs</p>
-                    </div>
-                </div>
-                <div style="display: flex; gap: 10px; align-items: center; flex-wrap: wrap;">
-                    <span class="ota-server-tag">GET /version.txt</span>
-                    <a href="/update.zip" download class="download-btn" style="background-color: rgba(255,159,28,0.16); color: var(--ota-color); border: 1px solid rgba(255,159,28,0.35);">📥 Descargar update.zip</a>
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="store-toolbar">
-                <input type="text" id="buscarAppInput" class="store-search-input" placeholder="Buscar app, autor, versión o función..." oninput="filtrarTienda()">
-                <select id="filtroCategoriaSelect" class="store-filter-select" onchange="filtrarTienda()">
-                    <option value="">Todas las categorías</option>
-                    <option value="Juegos">🎮 Juegos</option>
-                    <option value="Sistema">⚙️ Sistema</option>
-                    <option value="Herramientas">🧮 Herramientas</option>
-                </select>
-            </div>
-
-            <div class="store-grid" id="storeGrid">
-                {% for app in aplicaciones %}
-                <div class="app-card" data-nombre="{{ (app.nombre or '') | lower }}" data-categoria="{{ app.categoria or '' }}" data-texto="{{ ((app.nombre or '') ~ ' ' ~ (app.descripcion or '') ~ ' ' ~ (app.autor or '')) | lower }}">
-                    <div>
-                        <div class="card-top">
-                            <div class="app-icon">{{ app.nombre[0] | upper }}</div>
-                            <div class="app-info">
-                                <h3 class="app-title"><a href="/app/{{ app.id }}">{{ app.nombre }}</a></h3>
-                                <div class="app-meta">
-                                    <span class="badge">{{ app.categoria }}</span>
-                                    <span class="version">v{{ app.version }}</span>
-                                </div>
-                                <div style="font-size: 11.5px; color: var(--text-muted); margin-top: 4px;">Autor: {{ app.autor }}</div>
-                            </div>
-                        </div>
-                        <p class="app-desc">{{ app.descripcion }}</p>
-                    </div>
-                    <div class="card-actions">
-                        {% if app.url_descarga and not app.url_descarga.startswith('error') %}
-                            <a href="{{ app.url_descarga }}" class="download-btn" target="_blank" rel="noopener">📥 Descargar</a>
-                        {% else %}
-                            <button class="download-btn" style="opacity: 0.6; cursor: not-allowed;" disabled>✓ En sistema</button>
-                        {% endif %}
-                        <a href="/app/{{ app.id }}" class="btn-secondary">📄 Ficha</a>
-                        {% if app.pagina_web %}
-                            <a href="{{ app.pagina_web }}" class="btn-secondary" target="_blank" rel="noopener">🌐 Web</a>
-                        {% endif %}
-                        {% if usuario == app.autor %}
-                            <a href="/eliminar/{{ app.id }}" class="btn-delete" title="Eliminar Software">🗑️</a>
-                        {% endif %}
-                    </div>
-                </div>
-                {% else %}
-                <div class="empty-state">
-                    <p style="font-size: 18px; margin: 0 0 8px 0; color: white;">La tienda está limpia y lista ✨</p>
-                    <p style="font-size: 14px; margin: 0;">Pásate a la pestaña de Consola Dev para cargar el primer ejecutable de tu sistema.</p>
-                </div>
-                {% endfor %}
-            </div>
+        <div class="row">
+          {% if app.url_descarga and not app.url_descarga.startswith('error') %}
+            <a href="{{ app.url_descarga }}" class="btn" style="flex:1" target="_blank" rel="noopener">📥 Descargar</a>
+          {% else %}
+            <button style="flex:1;opacity:.6" disabled>✓ En sistema</button>
+          {% endif %}
+          <a href="/app/{{ app.id }}" class="btn">📄 Ficha</a>
+          {% if app.pagina_web and app.pagina_web.startswith('http') %}
+            <a href="{{ app.pagina_web }}" class="btn" target="_blank" rel="noopener">🌐 Web</a>
+          {% endif %}
+          {% if usuario and usuario | lower == (app.autor or '') | lower %}
+            <a href="/eliminar/{{ app.id }}" class="btn danger" title="Eliminar app" onclick="return confirm('¿Eliminar esta app?')">🗑️</a>
+          {% endif %}
         </div>
+      </div>
+      {% else %}
+      <p class="muted">Todavía no hay apps. Publica la primera desde la Consola Dev.</p>
+      {% endfor %}
+    </div>
+  </div>
 
-        <div id="view-developer" class="hidden">
-            {% if not usuario %}
-                <div class="auth-box">
-                    <h2 style="margin-top: 0; font-size: 24px;">ID de Ingeniero Diamant</h2>
-                    <p style="color: var(--text-muted); font-size: 14px; margin-bottom: 25px;">Accede a tu cuenta para escribir líneas de código directo en el servidor.</p>
-                    <form action="/login" method="POST">
-                        <div class="form-group"><input type="text" name="username" placeholder="Nombre de Usuario" required></div>
-                        <div class="form-group"><input type="password" name="password" placeholder="Contraseña de Seguridad" required></div>
-                        <button type="submit" name="accion" value="login" class="submit-btn">🔐 Ingresar al Sistema</button>
-                        <button type="submit" name="accion" value="registro" class="auth-btn-register">Crear un nuevo perfil de Programador</button>
-                    </form>
-                </div>
-            {% else %}
-                <div class="header-section">
-                    <div>
-                        <h1>Consola de Ingeniero Diamant ID</h1>
-                        <p class="sub">Escribe tus algoritmos y compila de forma directa en el almacenamiento global.</p>
-                    </div>
-                </div>
-
-                <form id="uploadForm" action="/subir" method="POST">
-                    <div class="ide-container">
-                        <div class="ide-sidebar">
-                            <div>
-                                <div class="form-group"><label>Nombre del Software</label><input type="text" name="nombre" placeholder="Ej: Rat_Football" required></div>
-                                <div class="form-group"><label>Versión del Paquete</label><input type="text" name="version" value="1.0.0" required></div>
-                                <div class="form-group">
-                                    <label>Categoría</label>
-                                    <select name="categoria">
-                                        <option value="Juegos">🎮 Juegos</option>
-                                        <option value="Sistema">⚙️ Sistema / Kernel</option>
-                                        <option value="Herramientas">🧮 Herramientas</option>
-                                    </select>
-                                </div>
-                                <div class="form-group"><label>Página Web Oficial (Opcional)</label><input type="text" name="pagina_web" placeholder="https://github.com/tu-repo"></div>
-                                <div class="form-group"><label>Descripción de Funciones</label><textarea name="descripcion" placeholder="Explica el propósito de este módulo..." rows="4" required></textarea></div>
-                            </div>
-                            <button type="submit" class="submit-btn">🚀 Compilar y Publicar</button>
-                        </div>
-                        <div style="display: flex; flex-direction: column;">
-                            <label>Editor de Código Fuente C# (Diamant System Compliant)</label>
-                            <textarea name="codigo_fuente" class="code-editor" required>using System;
+  <div id="view-developer" class="hidden">
+    {% if not usuario %}
+    <form class="box narrow" style="max-width:420px" action="/login" method="POST">
+      <h2>ID de Ingeniero Diamant</h2>
+      <label>Usuario</label><input type="text" name="username" required>
+      <label>Contraseña</label><input type="password" name="password" required>
+      <p class="row">
+        <button type="submit" name="accion" value="login" class="primary">🔐 Ingresar</button>
+        <button type="submit" name="accion" value="registro">Crear perfil</button>
+      </p>
+    </form>
+    {% else %}
+    <h1>Consola de Ingeniero</h1>
+    <form class="box ide" action="/subir" method="POST">
+      <div>
+        <label>Nombre del software</label><input type="text" name="nombre" placeholder="Ej: Rat_Football" required>
+        <label>Versión</label><input type="text" name="version" value="1.0.0" required>
+        <label>Categoría</label>
+        <select name="categoria">
+          <option value="Juegos">🎮 Juegos</option>
+          <option value="Multimedia">🎬 Multimedia</option>
+          <option value="Sistema">⚙️ Sistema / Kernel</option>
+          <option value="Utilidades">🔧 Utilidades</option>
+          <option value="Herramientas">🧮 Herramientas</option>
+        </select>
+        <label>Página web (opcional)</label><input type="text" name="pagina_web" placeholder="https://github.com/tu-repo">
+        <label>Descripción</label><textarea name="descripcion" rows="4" required></textarea>
+        <p><button type="submit" class="primary" style="width:100%">🚀 Compilar y publicar</button></p>
+      </div>
+      <div>
+        <label>Código fuente C#</label>
+        <textarea name="codigo_fuente" class="code" required>using System;
 using System.Windows.Forms;
 using System.Drawing;
 
@@ -587,294 +208,148 @@ namespace DiamantApps
         }
     }
 }</textarea>
-                        </div>
-                    </div>
-                </form>
-            {% endif %}
-        </div>
+      </div>
+    </form>
+    {% endif %}
+  </div>
 
-        {% if usuario %}
-        <div id="view-cuentas" class="hidden">
-            <div class="header-section">
-                <div>
-                    <h1>Gestión de Cuentas en la Nube 🔐</h1>
-                    <p class="sub">Desactiva temporalmente o elimina permanentemente una Diamant Account desde la nube.</p>
-                </div>
-            </div>
-            <div class="account-panel-card">
-                <div class="form-group">
-                    <label>Cuenta a Gestionar (usuario o @diamantaccount.com)</label>
-                    <input type="text" id="cuentaObjetivo" value="{{ usuario }}">
-                </div>
-                <div id="infoCuentaBox" class="account-status-box">Cargando información de la cuenta en Diamant Cloud...</div>
-                <div class="form-group">
-                    <label>Contraseña de Seguridad de la Cuenta</label>
-                    <input type="password" id="passwordCuentaObjetivo" placeholder="Ingresa la contraseña para confirmar">
-                </div>
-                <div class="account-actions-row">
-                    <button type="button" class="btn-warn-temp" onclick="cambiarEstadoCuenta('temporal')">⏳ Desactivar Temporalmente</button>
-                    <button type="button" class="btn-danger-perm" onclick="cambiarEstadoCuenta('permanente')">🗑️ Eliminar Permanentemente</button>
-                </div>
-                <div id="feedbackCuenta" class="account-feedback"></div>
-            </div>
-        </div>
-
-        <div id="view-sospechosas" class="hidden">
-            <div class="header-section">
-                <div>
-                    <h1>Panel de Cuentas Sospechosas 🕵️</h1>
-                    <p class="sub">Revisión manual: el bot solo avisa y marca; tú decides desactivar, reactivar o eliminar.</p>
-                </div>
-            </div>
-            <div class="account-panel-card">
-                <div class="suspect-toolbar">
-                    <input type="password" id="adminKeySospechosas" placeholder="Clave de administrador (ADMIN_PASSWORD_UPDATE)">
-                    <button type="button" class="promo-btn" onclick="cargarCuentasSospechosas()">🔍 Auditar cuentas</button>
-                </div>
-                <div id="resumenSospechosas" class="account-status-box">Ingresa tu clave de administrador y pulsa <strong>Auditar cuentas</strong>.</div>
-                <table class="suspect-table">
-                    <thead>
-                        <tr><th>Cuenta</th><th>Estado</th><th>Motivos</th><th>Decisión final</th></tr>
-                    </thead>
-                    <tbody id="tbodySospechosas">
-                        <tr><td colspan="4" style="text-align:center;color:var(--text-muted);">Sin auditoría cargada.</td></tr>
-                    </tbody>
-                </table>
-                <div id="feedbackSospechosas" class="account-feedback"></div>
-            </div>
-        </div>
-        {% endif %}
+  {% if usuario %}
+  <div id="view-cuentas" class="hidden">
+    <div class="box narrow">
+      <h2>Gestión de cuenta 🔐</h2>
+      <label>Cuenta</label><input type="text" id="cuenta" value="{{ usuario }}" onchange="cargarPerfil()">
+      <p id="infoCuenta" class="muted"></p>
+      <label>Contraseña de la cuenta</label><input type="password" id="passCuenta">
+      <p class="row">
+        <button class="warn" onclick="cambiarCuenta('temporal')">⏳ Desactivar temporalmente</button>
+        <button class="danger" onclick="cambiarCuenta('permanente')">🗑️ Eliminar permanentemente</button>
+      </p>
+      <p id="avisoCuenta"></p>
     </div>
+  </div>
 
-    <script>
-        const usuarioActual = {{ (usuario or '') | tojson }};
-        let promosLista = [];
-        let indicePromoActual = 0;
-        let temporizadorCarrusel = null;
-        let progresoCarrusel = 0;
-        let pausadoPromo = false;
-        const DURACION_SLIDE_MS = 6500;
+  <div id="view-sospechosas" class="hidden">
+    <div class="box">
+      <h2>Cuentas sospechosas 🕵️</h2>
+      <div class="toolbar">
+        <input type="password" id="adminKey" placeholder="Clave de administrador">
+        <button class="primary" onclick="auditar()">🔍 Auditar cuentas</button>
+      </div>
+      <p id="resumen" class="muted"></p>
+      <table>
+        <thead><tr><th>Cuenta</th><th>Estado</th><th>Motivos</th><th>Acciones</th></tr></thead>
+        <tbody id="tabla"></tbody>
+      </table>
+    </div>
+  </div>
+  {% endif %}
+</main>
 
-        async function cargarCarruselPromo() {
-            try {
-                const resp = await fetch('/api/store/promo');
-                const data = await resp.json();
-                if (!resp.ok || !data.ok || !Array.isArray(data.promos) || !data.promos.length) return;
-                promosLista = data.promos;
-                indicePromoActual = 0;
-                const temporadaEl = document.getElementById('promoSeason');
-                if (temporadaEl) temporadaEl.textContent = `Temporada: ${data.temporada || 'Normal'}`;
-                renderizarSlidePromo();
-                iniciarAutoAvancePromo();
-            } catch (err) {
-                console.warn('No se pudo cargar el carrusel promocional:', err);
-            }
-        }
+<script>
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+let promos = [], actual = 0, reloj = null, pausado = false;
 
-        function renderizarSlidePromo() {
-            if (!promosLista.length) return;
-            const inner = document.getElementById('promoInner');
-            if (inner) inner.classList.add('switching');
-            setTimeout(() => {
-                const slide = promosLista[indicePromoActual];
-                document.getElementById('promoTag').textContent = slide.etiqueta || 'DESTACADO';
-                document.getElementById('promoTitle').textContent = slide.titulo || 'Novedad';
-                document.getElementById('promoSubtitle').textContent = slide.subtitulo || '';
-                document.getElementById('promoSlideIndex').textContent = `${String(indicePromoActual + 1).padStart(2, '0')} / ${String(promosLista.length).padStart(2, '0')}`;
-                const dotsContainer = document.getElementById('promoDots');
-                dotsContainer.innerHTML = '';
-                promosLista.forEach((_, idx) => {
-                    const dot = document.createElement('button');
-                    dot.type = 'button';
-                    dot.className = `promo-dot ${idx === indicePromoActual ? 'active' : ''}`;
-                    dot.onclick = () => { indicePromoActual = idx; renderizarSlidePromo(); iniciarAutoAvancePromo(); };
-                    dotsContainer.appendChild(dot);
-                });
-                if (inner) inner.classList.remove('switching');
-            }, 110);
-        }
+async function pedir(url, cuerpo) {
+    try {
+        const r = await fetch(url, cuerpo && {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(cuerpo)});
+        const d = await r.json();
+        d.ok = r.ok && d.ok !== false;
+        return d;
+    } catch (e) {
+        return {ok: false, error: 'Sin conexión con el servidor. Intenta de nuevo.'};
+    }
+}
 
-        function moverSlidePromo(delta) {
-            if (!promosLista.length) return;
-            indicePromoActual = (indicePromoActual + delta + promosLista.length) % promosLista.length;
-            renderizarSlidePromo();
-            iniciarAutoAvancePromo();
-        }
+function pintarPromo() {
+    const s = promos[actual];
+    $('promoTag').textContent = s.etiqueta || 'Destacado';
+    $('promoTitle').textContent = s.titulo || '';
+    $('promoSubtitle').textContent = s.subtitulo || '';
+    $('promoCarousel').style.backgroundImage = s.imagen
+        ? `linear-gradient(#07080c99,#07080cd9), url("${encodeURI(s.imagen)}")` : '';
+    $('promoDots').innerHTML = promos.map((_, i) =>
+        `<button class="dot ${i === actual ? 'active' : ''}" aria-label="Destacado ${i + 1}" onclick="irPromo(${i})"></button>`).join('');
+}
+function irPromo(i) {
+    actual = (i + promos.length) % promos.length;
+    pintarPromo();
+    clearInterval(reloj);
+    reloj = setInterval(() => { if (!pausado) irPromo(actual + 1); }, 6500);
+}
+function moverPromo(paso) { if (promos.length) irPromo(actual + paso); }
+function verAppPromo() {
+    if (!promos.length) return;
+    $('buscar').value = promos[actual].app || '';
+    filtrarTienda();
+    $('storeGrid').scrollIntoView({behavior: 'smooth'});
+}
 
-        function pausarAutoPromo(estado) { pausadoPromo = estado; }
+function filtrarTienda() {
+    const texto = $('buscar').value.trim().toLowerCase();
+    const cat = $('categoria').value.toLowerCase();
+    document.querySelectorAll('.app-card').forEach(c => {
+        const visible = c.dataset.texto.includes(texto) && (!cat || c.dataset.categoria.toLowerCase() === cat);
+        c.classList.toggle('hidden', !visible);
+    });
+}
 
-        function iniciarAutoAvancePromo() {
-            if (temporizadorCarrusel) clearInterval(temporizadorCarrusel);
-            progresoCarrusel = 0;
-            const barra = document.getElementById('promoProgressFill');
-            if (barra) barra.style.width = '0%';
-            if (promosLista.length > 1) {
-                const pasoMs = 100;
-                const incremento = (pasoMs / DURACION_SLIDE_MS) * 100;
-                temporizadorCarrusel = setInterval(() => {
-                    if (pausadoPromo) return;
-                    progresoCarrusel += incremento;
-                    if (barra) barra.style.width = `${Math.min(progresoCarrusel, 100)}%`;
-                    if (progresoCarrusel >= 100) {
-                        progresoCarrusel = 0;
-                        indicePromoActual = (indicePromoActual + 1) % promosLista.length;
-                        renderizarSlidePromo();
-                        if (barra) barra.style.width = '0%';
-                    }
-                }, pasoMs);
-            } else if (barra) {
-                barra.style.width = '100%';
-            }
-        }
+function switchTab(vista, boton) {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b === boton));
+    ['tienda', 'developer', 'cuentas', 'sospechosas'].forEach(v => $('view-' + v)?.classList.toggle('hidden', v !== vista));
+    if (vista === 'cuentas') cargarPerfil();
+}
 
-        function irAppPromoActual() {
-            if (!promosLista.length) return;
-            const nombreApp = (promosLista[indicePromoActual].app || '').trim();
-            const inputBuscar = document.getElementById('buscarAppInput');
-            if (inputBuscar && nombreApp) {
-                inputBuscar.value = nombreApp;
-                filtrarTienda();
-                document.getElementById('storeGrid')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            }
-        }
+async function cargarPerfil() {
+    const d = await pedir('/api/diamant_account/perfil', {cuenta: $('cuenta').value.trim()});
+    $('infoCuenta').innerHTML = d.ok
+        ? `${esc(d.cuenta)} · ${esc(d.mote)} · ${d.estado_cuenta === 'eliminada_temporal' ? '⏳ Desactivada' : '✅ Activa'}`
+        : `⚠️ ${esc(d.message || d.error)}`;
+}
 
-        function filtrarTienda() {
-            const texto = (document.getElementById('buscarAppInput')?.value || '').trim().toLowerCase();
-            const categoria = (document.getElementById('filtroCategoriaSelect')?.value || '').trim().toLowerCase();
-            document.querySelectorAll('#storeGrid .app-card').forEach(card => {
-                const datosTexto = (card.getAttribute('data-texto') || '').toLowerCase();
-                const datosCat = (card.getAttribute('data-categoria') || '').toLowerCase();
-                card.style.display = ((!texto || datosTexto.includes(texto)) && (!categoria || datosCat === categoria)) ? '' : 'none';
-            });
-        }
+async function cambiarCuenta(tipo) {
+    const cuenta = $('cuenta').value.trim(), password = $('passCuenta').value;
+    if (!cuenta || !password) { $('avisoCuenta').textContent = 'Escribe la cuenta y su contraseña.'; return; }
+    if (!confirm(tipo === 'temporal' ? `¿Desactivar "${cuenta}"?` : `¿Eliminar para siempre "${cuenta}"?`)) return;
+    const d = await pedir('/api/diamant_account/estado_cuenta', {cuenta, password, tipo});
+    $('avisoCuenta').textContent = d.message || d.error;
+    if (d.ok) { $('passCuenta').value = ''; cargarPerfil(); }
+}
 
-        function switchTab(viewName, btnElement) {
-            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
-            if (btnElement) btnElement.classList.add('active');
-            ['view-tienda', 'view-developer', 'view-cuentas', 'view-sospechosas'].forEach(id => {
-                document.getElementById(id)?.classList.add('hidden');
-            });
-            document.getElementById(`view-${viewName}`)?.classList.remove('hidden');
-            if (viewName === 'cuentas') cargarPerfilCuenta();
-        }
+async function auditar() {
+    const clave = $('adminKey').value.trim();
+    if (!clave) { $('resumen').textContent = 'Escribe la clave de administrador.'; return; }
+    const d = await pedir('/api/bot/auditoria_cuentas?admin_key=' + encodeURIComponent(clave));
+    if (!d.ok) { $('resumen').textContent = d.error || 'Error'; return; }
+    $('resumen').textContent = `Cuentas: ${d.total_cuentas} · Sospechosas: ${d.cuentas_sospechosas.length}`;
+    $('tabla').innerHTML = d.cuentas_sospechosas.map(u => {
+        const boton = (tipo, texto, clase) =>
+            `<button class="${clase}" data-u="${esc(u.username)}" onclick="accion(this.dataset.u,'${tipo}')">${texto}</button>`;
+        return `<tr><td>@${esc(u.username)}</td><td>${esc(u.estado)}</td><td>${esc(u.motivos.join(', '))}</td><td>
+            ${u.estado === 'eliminada_temporal' ? boton('activar', 'Reactivar', 'good') : boton('temporal', 'Desactivar', 'warn')}
+            ${boton('permanente', 'Eliminar', 'danger')}</td></tr>`;
+    }).join('');
+}
 
-        async function cargarPerfilCuenta() {
-            const inputCuenta = document.getElementById('cuentaObjetivo');
-            const box = document.getElementById('infoCuentaBox');
-            if (!inputCuenta || !box) return;
-            const cuenta = inputCuenta.value.trim() || usuarioActual;
-            box.innerText = 'Consultando estado en Diamant Cloud...';
-            try {
-                const resp = await fetch('/api/diamant_account/perfil', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ cuenta })
-                });
-                const data = await resp.json();
-                if (!resp.ok || !data.ok) { box.innerHTML = `⚠️ <strong>${data.message || 'No se pudo consultar.'}</strong>`; return; }
-                const estadoBadge = data.estado_cuenta === 'eliminada_temporal' ? '⏳ Eliminada temporalmente' : '✅ Activa';
-                box.innerHTML = `<div><strong>Cuenta:</strong> ${data.cuenta}</div><div><strong>Mote:</strong> ${data.mote}</div><div><strong>Estado actual:</strong> ${estadoBadge}</div>`;
-            } catch (err) {
-                box.innerHTML = `❌ Error de red: ${err.message}`;
-            }
-        }
+async function accion(cuenta, tipo) {
+    if (!confirm(`¿Aplicar "${tipo}" a @${cuenta}?`)) return;
+    const d = await pedir('/api/diamant_account/estado_cuenta', {cuenta, tipo, admin_key: $('adminKey').value.trim()});
+    alert(d.message || d.error);
+    if (d.ok) auditar();
+}
 
-        async function cambiarEstadoCuenta(tipo) {
-            const cuenta = (document.getElementById('cuentaObjetivo')?.value || '').trim();
-            const password = document.getElementById('passwordCuentaObjetivo')?.value || '';
-            if (!cuenta || !password) { mostrarFeedback('feedbackCuenta', 'Debes ingresar la cuenta y su contraseña.', false); return; }
-            const msgConfirm = tipo === 'temporal'
-                ? `¿Desactivar temporalmente "${cuenta}"?`
-                : `¿Eliminar PERMANENTEMENTE "${cuenta}" y su avatar?`;
-            if (!confirm(msgConfirm)) return;
-            try {
-                const resp = await fetch('/api/diamant_account/estado_cuenta', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ cuenta, password, tipo })
-                });
-                const data = await resp.json();
-                if (!resp.ok || !data.ok) { mostrarFeedback('feedbackCuenta', data.message || 'Error', false); return; }
-                document.getElementById('passwordCuentaObjetivo').value = '';
-                mostrarFeedback('feedbackCuenta', data.message, true);
-                cargarPerfilCuenta();
-            } catch (err) {
-                mostrarFeedback('feedbackCuenta', `Error de conexión: ${err.message}`, false);
-            }
-        }
-
-        async function cargarCuentasSospechosas() {
-            const adminKey = (document.getElementById('adminKeySospechosas')?.value || '').trim();
-            const resumen = document.getElementById('resumenSospechosas');
-            const tbody = document.getElementById('tbodySospechosas');
-            if (!adminKey) { mostrarFeedback('feedbackSospechosas', 'Ingresa la clave de administrador.', false); return; }
-            resumen.innerText = 'Auditando cuentas en PostgreSQL...';
-            try {
-                const resp = await fetch(`/api/bot/auditoria_cuentas?admin_key=${encodeURIComponent(adminKey)}`);
-                const data = await resp.json();
-                if (!resp.ok || !data.ok) { mostrarFeedback('feedbackSospechosas', data.error || 'Error', false); return; }
-                const lista = data.cuentas_sospechosas || [];
-                resumen.innerHTML = `Total cuentas: <strong>${data.total_cuentas}</strong> • Sospechosas detectadas: <strong>${lista.length}</strong>`;
-                if (!lista.length) {
-                    tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:var(--success);">No hay cuentas sospechosas bajo las reglas actuales.</td></tr>`;
-                    return;
-                }
-                tbody.innerHTML = lista.map(u => {
-                    const motivosHtml = (u.motivos || []).map(m => `<span class="reason-pill">${m}</span>`).join('');
-                    const btnEstado = u.estado === 'eliminada_temporal'
-                        ? `<button class="btn-ok-act" onclick="accionSospechosa('${u.username}','activar')">Reactivar</button>`
-                        : `<button class="btn-warn-temp" onclick="accionSospechosa('${u.username}','temporal')">Desactivar</button>`;
-                    return `<tr>
-                        <td><strong>@${u.username}</strong></td>
-                        <td>${u.estado}</td>
-                        <td>${motivosHtml}</td>
-                        <td style="white-space:nowrap;">${btnEstado} <button class="btn-danger-perm" onclick="accionSospechosa('${u.username}','permanente')">Eliminar</button></td>
-                    </tr>`;
-                }).join('');
-            } catch (err) {
-                mostrarFeedback('feedbackSospechosas', `Error: ${err.message}`, false);
-            }
-        }
-
-        async function accionSospechosa(cuenta, tipo) {
-            const adminKey = (document.getElementById('adminKeySospechosas')?.value || '').trim();
-            if (!adminKey) { mostrarFeedback('feedbackSospechosas', 'Falta clave admin.', false); return; }
-            const msg = tipo === 'permanente'
-                ? `¿Eliminar PERMANENTEMENTE @${cuenta}?`
-                : tipo === 'temporal' ? `¿Desactivar @${cuenta}?` : `¿Reactivar @${cuenta}?`;
-            if (!confirm(msg)) return;
-            const resp = await fetch('/api/diamant_account/estado_cuenta', {
-                method: 'POST', headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ cuenta, tipo, admin_key: adminKey })
-            });
-            const data = await resp.json();
-            mostrarFeedback('feedbackSospechosas', data.message || data.error || 'Listo', resp.ok && data.ok);
-            if (resp.ok && data.ok) cargarCuentasSospechosas();
-        }
-
-        function mostrarFeedback(id, texto, ok) {
-            const el = document.getElementById(id);
-            if (!el) return;
-            el.style.display = 'block';
-            el.style.backgroundColor = ok ? 'rgba(0, 230, 118, 0.14)' : 'rgba(255, 42, 85, 0.14)';
-            el.style.border = ok ? '1px solid rgba(0, 230, 118, 0.4)' : '1px solid rgba(255, 42, 85, 0.4)';
-            el.style.color = ok ? '#7ef9c0' : '#ff9bb0';
-            el.innerText = texto;
-        }
-
-        function showErrorModal(message) {
-            document.getElementById('errorConsoleMessage').innerText = message;
-            document.getElementById('errorModalOverlay').classList.add('active');
-        }
-
-        function closeErrorModal() {
-            document.getElementById('errorModalOverlay').classList.remove('active');
-        }
-
-        window.addEventListener('DOMContentLoaded', () => {
-            cargarCarruselPromo();
-            const urlParams = new URLSearchParams(window.location.search);
-            if (urlParams.has('error_review')) showErrorModal(urlParams.get('error_review'));
-            document.getElementById('cuentaObjetivo')?.addEventListener('change', cargarPerfilCuenta);
-        });
-    </script>
+(async () => {
+    const error = new URLSearchParams(location.search).get('error_review');
+    if (error) { $('errorMsg').textContent = error; $('errorModal').classList.remove('hidden'); }
+    const d = await pedir('/api/store/promo');
+    if (d.ok && d.promos?.length) {
+        promos = d.promos;
+        $('promoSeason').textContent = d.temporada && d.temporada !== 'Normal' ? ' · ' + (d.temporada === 'FinDeAno' ? 'Fin de año' : d.temporada) : '';
+        irPromo(0);
+    } else {
+        $('promoSubtitle').textContent = 'No se pudieron cargar los destacados.';
+    }
+})();
+</script>
 </body>
 </html>
