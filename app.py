@@ -21,15 +21,15 @@ from flask import Flask, jsonify, render_template, request, redirect, url_for, s
 from werkzeug.security import generate_password_hash, check_password_hash
 
 app = Flask(__name__)
-app.secret_key = os.environ.get("FLASK_SECRET_KEY", "diamant_secret_key_os_cloud_123")
+app.secret_key = os.environ.get("FLASK_SECRET_KEY") or os.urandom(32).hex()
 
 # 🐘 CONFIGURACIÓN DE POSTGRESQL EXTERNA (Supabase)
 DATABASE_URL = os.environ.get("DATABASE_URL")
 
-OPENROUTER_API_KEY = os.environ.get("DIAMANTKEY", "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")
+OPENROUTER_API_KEY = os.environ.get("DIAMANTKEY", "")
 
 # 🔒 CONTRASEÑA ADMINISTRADOR PARA MANDAR LA UPDATE Y GESTIONAR CUENTAS DESDE LA WEB
-ADMIN_PASSWORD_UPDATE = os.environ.get("ADMIN_PASSWORD_UPDATE", "diamant_admin_os_2026")
+ADMIN_PASSWORD_UPDATE = os.environ.get("ADMIN_PASSWORD_UPDATE") or os.urandom(24).hex()
 
 # 📧 CONFIGURACIÓN BREVO API (HTTPS) + RESPALDO SMTP
 BREVO_API_URL = "https://api.brevo.com/v3/smtp/email"
@@ -44,8 +44,8 @@ BREVO_SENDER_NAME = (os.environ.get("BREVO_SENDER_NAME") or "Diamant Store").str
 # 🌟 CONFIGURACIÓN DE CLOUDINARY
 cloudinary.config(
     cloud_name=os.environ.get("CLOUDINARY_CLOUD_NAME", "dwoaq0vf6"),
-    api_key=os.environ.get("CLOUDINARY_API_KEY", "784588949973579"),
-    api_secret=os.environ.get("CLOUDINARY_API_SECRET", "VFZ6V7ZOQlw7vCe_iI80qnD_1Iw"),
+    api_key=os.environ.get("CLOUDINARY_API_KEY", ""),
+    api_secret=os.environ.get("CLOUDINARY_API_SECRET", ""),
     secure=True
 )
 
@@ -233,6 +233,7 @@ def inicializar_base_datos():
             )
         ''')
 
+        cursor.execute('ALTER TABLE carrusel_slides ADD COLUMN IF NOT EXISTS imagen_url TEXT')
         conexion.commit()
         cursor.close()
         conexion.close()
@@ -336,11 +337,47 @@ def _pagina_mantenimiento_html():
             <h1>Diamant Cloud está en mantenimiento</h1>
             <p>{motivo}</p>
             <div class="meta">Origen: {origen}{f" • Desde: {desde}" if desde else ""} • Se recarga sola cada 20s</div>
-            <a href="/lanzamiento">Ver Estreno 1.0.0</a>
+            <a href="/diamant-ui">Ver Diamant UI 1.0.0</a>
         </div>
     </body>
     </html>
     """, 503
+
+
+# ===== CORTE DE BETAS =====
+FECHA_CORTE_BETAS = datetime.fromisoformat(
+    os.environ.get("FECHA_CORTE_BETAS", "2027-02-01T00:00:00-03:00"))
+_RUTA_CLIENTE = re.compile(
+    r"^(/api/apps|/api/apps/subir|/api/apps/\d+/codigo|/api/store/promo|/appactualizacion"
+    r"|/api/v1/assistant"
+    r"|/api/diamant_account/(check|auth|verify_2fa|register|perfil|actualizar_perfil))$")
+
+
+def _credencial_valida():
+    v = (request.headers.get("X-Diamant-Version") or "").strip().lower()
+    m = re.match(r"(\d+)\.\d+", v)
+    return bool(m) and int(m.group(1)) >= 1 and "beta" not in v and "bf" not in v
+
+
+@app.before_request
+def _corte_betas():
+    if datetime.now(timezone.utc) < FECHA_CORTE_BETAS or not _RUTA_CLIENTE.match(request.path):
+        return None
+    # Los navegadores envían Sec-Fetch-Mode: la web sigue funcionando
+    if request.headers.get("Sec-Fetch-Mode") or _credencial_valida():
+        return None
+    return jsonify({"ok": False, "code": "BETA_DISCONTINUADA",
+                    "error": "Esta beta ya no tiene soporte. Actualiza a Diamant UI 1.0.0.",
+                    "message": "Actualiza a Diamant UI 1.0.0."}), 426
+
+
+@app.after_request
+def _cabeceras(resp):
+    if request.path in ("/version.txt", "/update.zip"):
+        resp.headers["Cache-Control"] = "no-store"
+    if resp.status_code == 503:
+        resp.headers["Retry-After"] = "60"
+    return resp
 
 
 @app.before_request
@@ -638,7 +675,7 @@ def ejecutar_mantenimiento_automatico(purgar_cuentas=False):
 
 def iniciar_bucle_mantenimiento(intervalo_segundos=1800):
     global _hilo_mantenimiento_iniciado
-    if _hilo_mantenimiento_iniciado or not DATABASE_URL:
+    if _hilo_mantenimiento_iniciado or not DATABASE_URL or os.environ.get("AUTO_LIMPIAR_APPS") != "1":
         return
     _hilo_mantenimiento_iniciado = True
 
@@ -817,7 +854,7 @@ def clasificar_objeto_app(app_item):
     nombre_low = nombre.lower()
     if "juego" in cat or any(k in nombre_low for k in ["game", "rat", "football", "wars", "quest", "arcade"]):
         etiqueta = "🎮 MÓDULO LÚDICO"
-        prefijo = f"v{version} • Listo para 1.0.0"
+        prefijo = f"v{version} • Para 1.0.0"
         cuerpo = desc or f"Entretenimiento y partida rápida por @{autor}."
         color = "#a855f7"
     elif "sistema" in cat or "kernel" in cat or any(k in nombre_low for k in ["ui", "os", "shell", "driver", "ota", "kernel"]):
@@ -852,9 +889,9 @@ def generar_carrusel_automatico(apps_lista):
     primera_app = apps_lista[0]["nombre"] if apps_lista else ""
 
     slides.append({
-        "etiqueta": "💎 ESTRENO 1.0.0",
-        "titulo": "Diamant UI 1.0.0 — Lanzamiento en Camino",
-        "subtitulo": "Publicidad oficial de estreno: seguimos testeando la 1.0.0 mientras preparamos el despliegue.",
+        "etiqueta": "💎 YA DISPONIBLE",
+        "titulo": "Diamant UI 1.0.0 ya está aquí",
+        "subtitulo": "Actualiza tu sistema y explora las novedades.",
         "app": primera_app,
         "color": "#00d2ff"
     })
@@ -870,8 +907,8 @@ def generar_carrusel_automatico(apps_lista):
     elif temporada == "FinDeAno":
         slides.append({
             "etiqueta": "🎆 CIERRE DE CICLO",
-            "titulo": "Camino al Lanzamiento 1.0.0",
-            "subtitulo": "Revisa los paquetes más recientes y deja tu entorno listo para el estreno.",
+            "titulo": "Cerramos el año con Diamant UI 1.0.0",
+            "subtitulo": "Revisa los paquetes más recientes y deja tu entorno actualizado.",
             "app": primera_app,
             "color": "#a855f7"
         })
@@ -937,11 +974,11 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
         chip_bg = "rgba(255,255,255,0.16)"
         chip_txt = "#ffffff"
         patron_bg = "radial-gradient(circle at 86% 20%, rgba(56,189,248,0.25), transparent 36%)"
-        kicker = "LANZAMIENTO OFICIAL"
+        kicker = "DIAMANT UI 1.0.0"
         sub_temp = "Novedades, actualizaciones y módulos listos en Diamant Cloud."
 
     lineas_texto = [
-        "DIAMANT CLOUD // ESTRENO 1.0.0",
+        "DIAMANT CLOUD // DIAMANT UI 1.0.0",
         "=" * 40,
         f"{kicker} — Temporada: {temp_str}",
         titulo_promo,
@@ -957,7 +994,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
             )
     lineas_texto.extend([
         "",
-        "Ver Estreno 1.0.0: https://diamant-cloud.onrender.com/lanzamiento",
+        "Ver Diamant UI 1.0.0: https://diamant-cloud.onrender.com/diamant-ui",
         "Abrir Diamant Store: https://diamant-cloud.onrender.com/",
     ])
     texto_plano = "\n".join(lineas_texto)
@@ -965,7 +1002,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
     temp_safe = html.escape(temp_str)
     kicker_safe = html.escape(kicker)
     sub_temp_safe = html.escape(sub_temp)
-    titulo_safe = html.escape(str(titulo_promo or "Diamant UI 1.0.0 ya casi está aquí"))
+    titulo_safe = html.escape(str(titulo_promo or "Diamant UI 1.0.0 ya está aquí"))
     mensaje_safe = html.escape(str(mensaje_promo or "")).replace("\n", "<br>")
 
     tarjetas_apps_html = ""
@@ -1047,8 +1084,8 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
                     <table role="presentation" cellspacing="0" cellpadding="0">
                         <tr>
                             <td style="border-radius:12px;background:{cta_bg};">
-                                <a href="https://diamant-cloud.onrender.com/lanzamiento" target="_blank" style="display:inline-block;padding:14px 26px;font-size:14px;font-weight:900;color:{cta_txt};text-decoration:none;border-radius:12px;">
-                                    Explorar Estreno 1.0.0 &rarr;
+                                <a href="https://diamant-cloud.onrender.com/diamant-ui" target="_blank" style="display:inline-block;padding:14px 26px;font-size:14px;font-weight:900;color:{cta_txt};text-decoration:none;border-radius:12px;">
+                                    Explorar Diamant UI 1.0.0 &rarr;
                                 </a>
                             </td>
                             <td style="width:12px;"></td>
@@ -1101,7 +1138,7 @@ def ejecutar_campana_promocional(forzar=False):
         return {"ok": False, "error": "BREVO_API_KEY no está configurada en Render."}
 
     temporada = obtener_temporada_actual()
-    clave_ciclo = f"100_{temporada}_{datetime.now().strftime('%Y-%m-%d')}"
+    clave_ciclo = f"100_{temporada}_{datetime.now().year}"
 
     try:
         conexion = conectar_db(usar_dict=True)
@@ -1147,9 +1184,9 @@ def ejecutar_campana_promocional(forzar=False):
         else:
             resumen_apps = "nuevos módulos y herramientas listas para 1.0.0"
 
-        asunto = "💎 Lanzamiento Diamant UI 1.0.0 — Novedades en Diamant Store"
-        titulo_promo = "¡Se acerca el estreno de Diamant UI 1.0.0!"
-        mensaje_promo = f"Seguimos testeando la 1.0.0. Mientras tanto, mira lo último en la tienda: {resumen_apps}."
+        asunto = "💎 Diamant UI 1.0.0 — Novedades en Diamant Store"
+        titulo_promo = "¡Diamant UI 1.0.0 ya está disponible!"
+        mensaje_promo = f"Mira lo último en la tienda: {resumen_apps}."
 
         destinos = [
             (cta.get("correo_recuperacion") or "").strip()
@@ -1334,137 +1371,27 @@ def finalizar_lanzamiento_programado():
         return jsonify({"ok": False, "error": str(e)}), 500
 
 
+@app.route('/diamant-ui', methods=['GET'])
 @app.route('/lanzamiento', methods=['GET'])
-def pagina_lanzamiento_100():
-    return """
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>Diamant UI 1.0.0 — Lanzamiento</title>
-        <style>
-            * { box-sizing: border-box; }
-            body {
-                margin: 0;
-                min-height: 100vh;
-                display: grid;
-                place-items: center;
-                font-family: 'Segoe UI', system-ui, sans-serif;
-                background: radial-gradient(circle at 50% 25%, #163b7a 0%, #070d1a 62%, #050912 100%);
-                color: #f8fafc;
-                overflow: hidden;
-            }
-            .wrap { text-align: center; padding: 36px 24px; max-width: 680px; width: 100%; }
-            .gema {
-                width: 84px; height: 84px; margin: 0 auto 18px;
-                background: linear-gradient(135deg, #bae6fd, #38bdf8 48%, #2563eb 100%);
-                clip-path: polygon(50% 0%, 96% 50%, 50% 100%, 4% 50%);
-                box-shadow: 0 0 42px rgba(56, 189, 248, 0.55);
-                animation: girar 4.5s linear infinite;
-            }
-            @keyframes girar {
-                0% { transform: rotateY(0deg) scale(1); }
-                50% { transform: rotateY(180deg) scale(1.06); }
-                100% { transform: rotateY(360deg) scale(1); }
-            }
-            .badge {
-                display: inline-block; padding: 5px 14px; border-radius: 999px;
-                background: rgba(37, 99, 235, 0.25); border: 1px solid rgba(125, 211, 252, 0.55);
-                color: #e0f2fe; font-weight: 700; font-size: 13px; margin-bottom: 12px;
-            }
-            h1 { margin: 0 0 8px; font-size: clamp(30px, 6vw, 48px); letter-spacing: -0.02em; }
-            p { margin: 0 auto 24px; color: #bae6fd; max-width: 540px; line-height: 1.5; }
-            .countdown { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; margin-bottom: 26px; }
-            .box {
-                min-width: 92px; padding: 14px 12px; border-radius: 14px;
-                background: rgba(10, 20, 42, 0.78); border: 1px solid rgba(125, 211, 252, 0.28);
-            }
-            .num { font-size: 28px; font-weight: 800; color: #f8fafc; }
-            .lbl { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: #7dd3fc; }
-            .actions { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
-            a {
-                display: inline-block; padding: 12px 22px; border-radius: 12px;
-                background: linear-gradient(90deg, #0a6ef2, #00d2ff);
-                color: #050912; font-weight: 800; text-decoration: none;
-            }
-            a.secondary { background: rgba(15, 23, 42, 0.85); color: #e0f2fe; border: 1px solid rgba(125, 211, 252, 0.35); }
-            .live-banner {
-                display: none; margin: 0 auto 20px; padding: 14px 18px; border-radius: 14px;
-                background: rgba(0, 230, 118, 0.16); border: 1px solid rgba(0, 230, 118, 0.55);
-                color: #a7f3d0; font-weight: 700; max-width: 540px;
-            }
-        </style>
-    </head>
-    <body>
-        <div class="wrap">
-            <div class="gema"></div>
-            <div class="badge" id="badgeEstado">VERSIÓN 1.0.0 • EN PRUEBAS</div>
-            <h1 id="tituloMain">DIAMANT UI</h1>
-            <p id="descMain">Publicidad oficial de lanzamiento. Seguimos testeando la 1.0.0 antes del despliegue general.</p>
-            <div class="live-banner" id="liveBanner">🚀 ¡Diamant UI ya está desplegado en la nube!</div>
-            <div class="countdown" id="countdownBox">
-                <div class="box"><div class="num" id="d">00</div><div class="lbl">Días</div></div>
-                <div class="box"><div class="num" id="h">00</div><div class="lbl">Horas</div></div>
-                <div class="box"><div class="num" id="m">00</div><div class="lbl">Min</div></div>
-                <div class="box"><div class="num" id="s">00</div><div class="lbl">Seg</div></div>
-            </div>
-            <div class="actions">
-                <a id="btnDescarga" href="/update.zip" style="display:none;">⬇️ Descargar 1.0.0 (.zip)</a>
-                <a class="secondary" href="/">Ir a Diamant Store</a>
-            </div>
-        </div>
-        <script>
-            let targetMs = new Date("2026-12-25T00:00:00-03:00").getTime();
-            let yaAvisoCero = false;
-
-            function pintarReloj() {
-                const diff = Math.max(0, targetMs - Date.now());
-                const d = Math.floor(diff / 86400000);
-                const h = Math.floor((diff % 86400000) / 3600000);
-                const m = Math.floor((diff % 3600000) / 60000);
-                const s = Math.floor((diff % 60000) / 1000);
-                document.getElementById("d").textContent = String(d).padStart(2, "0");
-                document.getElementById("h").textContent = String(h).padStart(2, "0");
-                document.getElementById("m").textContent = String(m).padStart(2, "0");
-                document.getElementById("s").textContent = String(s).padStart(2, "0");
-                if (diff === 0 && !yaAvisoCero) {
-                    yaAvisoCero = true;
-                    consultarEstado(true);
-                }
-            }
-
-            async function consultarEstado(forzarAviso = false) {
-                try {
-                    const r = await fetch("/api/lanzamiento/estado");
-                    const data = await r.json();
-                    if (!data.ok || !data.programado) return;
-
-                    targetMs = new Date(data.fecha_objetivo_utc).getTime();
-                    const ver = data.version || "1.0.0";
-
-                    if (data.estado === "publicado" || data.segundos_restantes === 0) {
-                        document.getElementById("badgeEstado").textContent = `VERSIÓN ${ver} • DISPONIBLE`;
-                        document.getElementById("descMain").textContent = `La versión ${ver} ya se liberó en OTA y está lista para descargar.`;
-                        document.getElementById("liveBanner").style.display = "block";
-                        document.getElementById("btnDescarga").style.display = "inline-block";
-                        if (forzarAviso) {
-                            document.title = `¡Diamant UI ${ver} ya salió!`;
-                        }
-                    } else {
-                        document.getElementById("badgeEstado").textContent = `VERSIÓN ${ver} • PROGRAMADA`;
-                    }
-                } catch (_) {}
-            }
-
-            consultarEstado();
-            pintarReloj();
-            setInterval(pintarReloj, 1000);
-            setInterval(() => consultarEstado(), 15000);
-        </script>
-    </body>
-    </html>
-    """
+def pagina_diamant_ui():
+    return """<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diamant UI 1.0.0</title>
+<style>
+body{margin:0;background:#0a1120;color:#eef4ff;font:16px/1.6 'Segoe UI',system-ui,sans-serif}
+header{min-height:62vh;display:flex;align-items:flex-end;padding:40px 6vw;
+background:linear-gradient(transparent,#0a1120),url(https://picsum.photos/seed/diamantui/1600/900) center/cover}
+h1{font-size:clamp(40px,8vw,84px);line-height:1;margin:0;text-shadow:0 2px 20px #000}
+main{max-width:720px;padding:8px 6vw 60px}
+a{display:inline-block;margin:8px 12px 0 0;padding:12px 20px;border-radius:8px;background:#38bdf8;color:#06101f;font-weight:700;text-decoration:none}
+a+a{background:transparent;color:#9bdcff;border:1px solid #2b4a70}
+</style></head><body>
+<header><h1>Diamant UI 1.0.0</h1></header>
+<main><p>Ya está disponible. Trae Diamant Store, Diamant Account y Diamant Assistant.</p>
+<p>Las versiones beta dejan de conectarse el 1 de febrero de 2027. Actualiza antes de esa fecha.</p>
+<a href="/update.zip">Descargar actualización</a><a href="/">Abrir Diamant Store</a></main>
+</body></html>"""
 
 
 @app.route('/api/store/promo', methods=['GET'])
@@ -1473,7 +1400,7 @@ def api_store_promo():
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
         cursor.execute('''
-            SELECT etiqueta, titulo, subtitulo, app_vinculada AS app, color
+            SELECT etiqueta, titulo, subtitulo, app_vinculada AS app, color, imagen_url AS imagen
             FROM carrusel_slides
             WHERE activo = TRUE
             ORDER BY orden ASC, id ASC
@@ -1481,6 +1408,8 @@ def api_store_promo():
         manuales = [dict(fila) for fila in cursor.fetchall()]
 
         if manuales:
+            for i, s in enumerate(manuales):
+                s["imagen"] = s.get("imagen") or f"https://picsum.photos/seed/diamant{i}/1200/360"
             cursor.close()
             conexion.close()
             return jsonify({
@@ -1496,6 +1425,8 @@ def api_store_promo():
         cursor.close()
         conexion.close()
         slides = generar_carrusel_automatico(apps)
+        for i, s in enumerate(slides):
+            s["imagen"] = f"https://picsum.photos/seed/diamant{i}/1200/360"
         return jsonify({
             "ok": True,
             "version_lanzamiento": "1.0.0",
@@ -1638,7 +1569,7 @@ def panel_promos():
 
             <div class="btn-wrap">
                 <div class="row">
-                    <input type="password" id="adminKey" placeholder="Clave admin (ej: diamant_admin_os_2026)">
+                    <input type="password" id="adminKey" placeholder="Clave admin">
                     <button type="button" id="btnEnviar" class="send-btn" onclick="enviarCampana()">🚀 Enviar correos 1.0.0</button>
                 </div>
                 <div id="progresoBox" class="progreso-box">
@@ -1659,7 +1590,7 @@ def panel_promos():
 
             <div class="nav-links">
                 <a href="/" class="volver">← Volver a Diamant Store</a>
-                <a href="/lanzamiento" class="volver" style="color:#38bdf8;">💎 Ver Estreno 1.0.0</a>
+                <a href="/diamant-ui" class="volver" style="color:#38bdf8;">💎 Ver Diamant UI 1.0.0</a>
                 <a href="/panel_update" class="volver" style="color:#a855f7;">🚀 Ir al Panel OTA</a>
                 <a href="/panel_apps" class="volver" style="color:#f87171;">🗑️ Gestionar Apps</a>
                 <a href="/panel_sospechosas" class="volver" style="color:#fbbf24;">🕵️ Sospechosas</a>
@@ -1816,6 +1747,8 @@ def obtener_version_ota():
 
 @app.route('/set_version', methods=['POST'])
 def cambiar_version_ota():
+    if request.form.get('admin_key') != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"error": "No autorizado"}), 403
     nueva_version = request.form.get('version')
     if nueva_version:
         try:
@@ -1904,15 +1837,15 @@ def app_actualizacion():
 
         if resultado:
             version_db = resultado[0]
-            url_db = resultado[1] if resultado[1] else "[https://diamant-cloud.onrender.com/](https://diamant-cloud.onrender.com/)"
+            url_db = resultado[1] if resultado[1] else "https://diamant-cloud.onrender.com/"
             return Response(f"{version_db}|{url_db}", mimetype='text/plain')
     except Exception as db_err:
         print(f"Error consultando la app en PostgreSQL: {db_err}")
 
     ecosistema_apps = {
-        "bloc_notas": {"version": "1.2.0", "url": "[https://diamant-cloud.onrender.com/downloads/bloc_notas.zip](https://diamant-cloud.onrender.com/downloads/bloc_notas.zip)"},
-        "calculadora": {"version": "1.0.5", "url": "[https://diamant-cloud.onrender.com/downloads/calculadora.zip](https://diamant-cloud.onrender.com/downloads/calculadora.zip)"},
-        "diamant_store": {"version": "2.0.1", "url": "[https://diamant-cloud.onrender.com/downloads/store.zip](https://diamant-cloud.onrender.com/downloads/store.zip)"}
+        "bloc_notas": {"version": "1.2.0", "url": "https://diamant-cloud.onrender.com/downloads/bloc_notas.zip"},
+        "calculadora": {"version": "1.0.5", "url": "https://diamant-cloud.onrender.com/downloads/calculadora.zip"},
+        "diamant_store": {"version": "2.0.1", "url": "https://diamant-cloud.onrender.com/downloads/store.zip"}
     }
     app_info = ecosistema_apps.get(nombre_limpio) or ecosistema_apps.get(nombre_con_guiones)
     if app_info:
@@ -2485,7 +2418,7 @@ def panel_update():
 
             <div class="links">
                 <a href="/">← Volver a la Tienda</a>
-                <a href="/lanzamiento" style="color:#38bdf8;">💎 Ver /lanzamiento</a>
+                <a href="/diamant-ui" style="color:#38bdf8;">💎 Ver /lanzamiento</a>
                 <a href="/panel_promos" style="color:#a855f7;">📣 Panel Promos</a>
             </div>
         </div>
@@ -2696,7 +2629,7 @@ def _validar_codigo_csharp_ia(codigo):
     {codigo}
     """
     try:
-        url_api = "[https://openrouter.ai/api/v1/chat/completions](https://openrouter.ai/api/v1/chat/completions)"
+        url_api = "https://openrouter.ai/api/v1/chat/completions"
         encabezados = {
             "Authorization": f"Bearer {OPENROUTER_API_KEY}",
             "Content-Type": "application/json"
@@ -2808,6 +2741,10 @@ def _eliminar_aplicacion_en_cloud(app_id=None, nombre_app=None, borrar_cloudinar
 
         cursor.execute("DELETE FROM aplicaciones WHERE id = %s", (id_encontrado,))
         conexion.commit()
+        cursor.execute("SELECT 1 FROM aplicaciones WHERE LOWER(REPLACE(nombre,' ','_')) = %s LIMIT 1",
+                       (nombre_encontrado.lower().replace(" ", "_"),))
+        if cursor.fetchone():
+            borrar_cloudinary = False
         cursor.close()
         conexion.close()
 
@@ -2905,6 +2842,9 @@ def api_subir_app_diamant_ui():
             return jsonify({"ok": False, "error": f"Error de sintaxis C#: {err_ia}"}), 422
 
     dup_info = detectar_duplicados_apps(nombre_candidato=nombre, codigo_candidato=codigo)
+    if not password and any(_normalizar_nombre_app(d['nombre']) == _normalizar_nombre_app(nombre)
+                            for d in dup_info['coincidencias_candidato']):
+        return jsonify({"ok": False, "error": "Ya existe una app con ese nombre. Actualízala desde la web con tu cuenta."}), 409
 
     ok_save, payload_or_err, status_code = _guardar_aplicacion_en_cloud(
         nombre=nombre,
