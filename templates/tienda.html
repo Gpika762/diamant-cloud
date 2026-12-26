@@ -50,6 +50,28 @@ th,td{padding:10px;border-bottom:1px solid var(--line);text-align:left}
 #errorModal .box{max-width:600px;width:100%;border-color:var(--bad)}
 pre{white-space:pre-wrap;color:#ffb3c1}
 @media(max-width:880px){.ide{grid-template-columns:1fr}}
+#promoCarousel{position:relative;overflow:hidden}
+#cargador{position:absolute;inset:0;display:none;place-items:center;align-content:center;gap:10px;pointer-events:none;background:linear-gradient(100deg,#131a2b 30%,#22304d 50%,#131a2b 70%) 0 0/300% 100%;animation:brillo 1.4s linear infinite}
+#promoCarousel.cargando #cargador{display:grid}
+#promoCarousel>.texto,#promoCarousel>.row{position:relative;z-index:1}
+.giro{width:38px;height:38px;border-radius:50%;border:4px solid #ffffff22;border-top-color:var(--blue);animation:girar .8s linear infinite}
+#barra{position:absolute;left:0;bottom:0;height:5px;width:100%;transform-origin:left;transform:scaleX(0);background:linear-gradient(90deg,var(--blue),var(--violet))}
+#barra.correr{animation:tiempo 6.5s linear forwards}
+#promoCarousel:hover #barra,#promoCarousel.cargando #barra{animation-play-state:paused}
+.texto.entra{animation:subir .5s ease both}
+main>div:not(.hidden){animation:subir .45s ease both}
+.app-card{animation:subir .5s ease backwards;transition:translate .2s,border-color .2s,box-shadow .2s}
+.app-card:nth-child(2){animation-delay:.08s}.app-card:nth-child(3){animation-delay:.16s}.app-card:nth-child(n+4){animation-delay:.24s}
+.app-card:hover{translate:0 -6px;box-shadow:0 14px 34px #00d2ff26}
+.app-card .icon{transition:transform .25s}.app-card:hover .icon{transform:rotate(-6deg) scale(1.1)}
+button,.btn{transition:transform .15s,filter .15s}
+button:not(:disabled):hover,.btn:hover{filter:brightness(1.25);transform:translateY(-2px)}
+button:not(:disabled):active{transform:scale(.95)}
+@keyframes subir{from{opacity:0;transform:translateY(14px)}}
+@keyframes brillo{from{background-position:100% 0}to{background-position:-50% 0}}
+@keyframes girar{to{transform:rotate(1turn)}}
+@keyframes tiempo{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@media(prefers-reduced-motion:reduce){.app-card,.texto.entra,main>div:not(.hidden),#cargador,.giro{animation:none}}
 </style>
 </head>
 <body>
@@ -88,8 +110,10 @@ pre{white-space:pre-wrap;color:#ffb3c1}
     <p class="muted">La tienda oficial de apps y módulos del ecosistema Diamant.</p>
     <div class="box notice">Las versiones beta dejan de conectarse el 1 de febrero de 2027. <a href="/diamant-ui">Actualiza a Diamant UI 1.0.0</a></div>
 
-    <div id="promoCarousel" class="box" onmouseenter="pausado=true" onmouseleave="pausado=false">
-      <div>
+    <div id="promoCarousel" class="box" >
+      <div id="cargador"><div class="giro"></div><span class="muted">Cargando imagen...</span></div>
+      <div id="barra" onanimationend="moverPromo(1)"></div>
+      <div class="texto">
         <strong id="promoTag" style="color:var(--blue)">Destacado</strong>
         <span id="promoSeason" class="muted"></span>
         <h2 id="promoTitle">Novedades en Diamant Store</h2>
@@ -248,7 +272,7 @@ namespace DiamantApps
 <script>
 const $ = id => document.getElementById(id);
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-let promos = [], actual = 0, reloj = null, pausado = false;
+let promos = [], actual = 0;
 
 async function pedir(url, cuerpo) {
     try {
@@ -266,16 +290,40 @@ function pintarPromo() {
     $('promoTag').textContent = s.etiqueta || 'Destacado';
     $('promoTitle').textContent = s.titulo || '';
     $('promoSubtitle').textContent = s.subtitulo || '';
-    $('promoCarousel').style.backgroundImage = s.imagen
-        ? `linear-gradient(#07080c99,#07080cd9), url("${encodeURI(s.imagen)}")` : '';
     $('promoDots').innerHTML = promos.map((_, i) =>
         `<button class="dot ${i === actual ? 'active' : ''}" aria-label="Destacado ${i + 1}" onclick="irPromo(${i})"></button>`).join('');
 }
 function irPromo(i) {
     actual = (i + promos.length) % promos.length;
     pintarPromo();
-    clearInterval(reloj);
-    reloj = setInterval(() => { if (!pausado) irPromo(actual + 1); }, 6500);
+    reiniciar(document.querySelector('#promoCarousel .texto'), 'entra');
+    cargarImagen(promos[actual].imagen);
+}
+function reiniciar(el, clase) {
+    el.classList.remove(clase);
+    void el.offsetWidth;
+    el.classList.add(clase);
+}
+// La barra de tiempo avanza cuando la imagen ya cargó (o falló)
+function cargarImagen(url) {
+    const caja = $('promoCarousel'), indice = actual;
+    caja.style.backgroundImage = '';
+    $('barra').classList.remove('correr');
+    const listo = fondo => {
+        if (indice !== actual) return;
+        clearTimeout(limite);
+        caja.classList.remove('cargando');
+        caja.style.backgroundImage = fondo;
+        reiniciar($('barra'), 'correr');
+    };
+    let limite;
+    if (!url) return listo('');
+    caja.classList.add('cargando');
+    limite = setTimeout(() => listo(''), 8000);
+    const img = new Image();
+    img.onload = () => listo(`linear-gradient(#07080c99,#07080cd9), url("${encodeURI(url)}")`);
+    img.onerror = () => listo('');
+    img.src = encodeURI(url);
 }
 function moverPromo(paso) { if (promos.length) irPromo(actual + paso); }
 function verAppPromo() {
