@@ -1427,6 +1427,21 @@ def _con_aviso_betas(slides):
     return [aviso] + slides
 
 
+def _con_resumen(slides):
+    """Desde el 28 de diciembre anuncia el resumen en el carrusel."""
+    ahora = datetime.now(timezone.utc)
+    if not _fecha_resumen(2026) <= ahora < datetime.fromisoformat("2027-01-15T00:00:00-03:00"):
+        return slides
+    return [{
+        "etiqueta": "🎆 RESUMEN 2026",
+        "titulo": "Lo más popular del año ya está aquí",
+        "subtitulo": "Míralo en diamant-cloud.onrender.com/resumen",
+        "app": "",
+        "color": "#4c1d95",
+        "imagen": "https://picsum.photos/seed/diamantresumen/1200/360",
+    }] + slides
+
+
 @app.route('/api/store/promo', methods=['GET'])
 def api_store_promo():
     try:
@@ -1450,7 +1465,7 @@ def api_store_promo():
                 "version_lanzamiento": "1.0.0",
                 "temporada": obtener_temporada_actual(),
                 "origen": "manual",
-                "promos": _con_aviso_betas(manuales)
+                "promos": _con_resumen(_con_aviso_betas(manuales))
             }), 200
 
         cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 6')
@@ -1465,7 +1480,7 @@ def api_store_promo():
             "version_lanzamiento": "1.0.0",
             "temporada": obtener_temporada_actual(),
             "origen": "automatico",
-            "promos": _con_aviso_betas(slides)
+            "promos": _con_resumen(_con_aviso_betas(slides))
         }), 200
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
@@ -3431,6 +3446,11 @@ def _registrar_descarga(app_id):
         conexion.close()
 
 
+def _fecha_resumen(anio):
+    """El resumen de cada año sale el 28 de diciembre, hora de Chile."""
+    return datetime.fromisoformat(f"{anio}-12-28T00:00:00-03:00")
+
+
 def _ranking(anio=None, limite=5):
     """Apps ordenadas por descargas (de siempre, o de un año en hora de Chile)."""
     conexion = conectar_db(usar_dict=True)
@@ -3438,7 +3458,8 @@ def _ranking(anio=None, limite=5):
         cursor = conexion.cursor()
         if anio:
             cursor.execute("SELECT clave, COUNT(*) AS total FROM descargas "
-                           "WHERE EXTRACT(YEAR FROM fecha AT TIME ZONE 'America/Santiago') = %s GROUP BY clave", (anio,))
+                           "WHERE EXTRACT(YEAR FROM fecha AT TIME ZONE 'America/Santiago') = %s AND fecha < %s GROUP BY clave",
+                           (anio, _fecha_resumen(anio)))
         else:
             cursor.execute("SELECT clave, COUNT(*) AS total FROM descargas GROUP BY clave")
         totales = {f["clave"]: f["total"] for f in cursor.fetchall()}
@@ -3486,6 +3507,8 @@ def api_apps_populares():
 
 @app.route('/api/resumen/<int:anio>', methods=['GET'])
 def api_resumen_anual(anio):
+    if not 2026 <= anio <= 2100 or datetime.now(timezone.utc) < _fecha_resumen(anio):
+        return jsonify({"ok": False, "error": "Este resumen todavía no está disponible."}), 404
     try:
         top, total = _ranking(anio)
         conexion = conectar_db()
@@ -3501,6 +3524,42 @@ def api_resumen_anual(anio):
                         "apps_publicadas": publicadas, "cuentas_totales": cuentas}), 200
     except Exception as e:
         return jsonify({"ok": False, "error": str(e)}), 500
+
+
+@app.route('/resumen', methods=['GET'])
+@app.route('/resumen/<int:anio>', methods=['GET'])
+def pagina_resumen(anio=2026):
+    if not 2026 <= anio <= 2100:
+        return "Resumen no encontrado.", 404
+    if datetime.now(timezone.utc) < _fecha_resumen(anio):
+        cuerpo = f"<p>El resumen se publica el 28 de diciembre de {anio}. ¡Vuelve pronto! ⏳</p>"
+    else:
+        try:
+            top, total = _ranking(anio)
+        except Exception as e:
+            print(f"Error generando resumen: {e}")
+            return "No se pudo generar el resumen, intenta de nuevo.", 500
+        filas = "".join(
+            f"<li style='animation-delay:{i * .15}s'><b>{['🥇','🥈','🥉','⭐','⭐'][i]} {html.escape(a['nombre'])}</b>"
+            f"<span>{a['descargas']} descargas</span></li>" for i, a in enumerate(top))
+        cuerpo = (f"<div class='total'>{total}</div><p>descargas este año</p>"
+                  f"<h2>Lo más popular</h2><ol>{filas or '<li>Aún no hay descargas.</li>'}</ol>")
+    return f"""<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Resumen {anio} // Diamant</title>
+<style>
+body{{margin:0;padding:40px 18px;text-align:center;background:#0b0d1a;color:#f4f7fb;font:16px 'Segoe UI',system-ui,sans-serif}}
+main{{max-width:560px;margin:auto}}
+h1{{font-size:38px}}
+.total{{font-size:84px;font-weight:900;color:#facc15;line-height:1}}
+ol{{list-style:none;padding:0}}
+li{{display:flex;justify-content:space-between;gap:12px;margin:10px 0;padding:16px;border-radius:14px;background:#171b30;animation:subir .6s ease both}}
+a{{color:#38bdf8}}
+@keyframes subir{{from{{opacity:0;transform:translateY(18px)}}}}
+</style></head><body><main>
+<h1>🎆 Tu {anio} en Diamant</h1>{cuerpo}<p><a href="/">Volver a la tienda</a></p>
+</main></body></html>"""
 
 
 @app.route('/api/apps/<int:app_id>/codigo', methods=['GET'])
