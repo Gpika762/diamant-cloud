@@ -999,7 +999,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
     ])
     texto_plano = "\n".join(lineas_texto)
 
-    temp_safe = html.escape(temp_str)
+    temp_safe = html.escape("Fin de año" if temp_str == "FinDeAno" else temp_str)
     kicker_safe = html.escape(kicker)
     sub_temp_safe = html.escape(sub_temp)
     titulo_safe = html.escape(str(titulo_promo or "Diamant UI 1.0.0 ya está aquí"))
@@ -1021,7 +1021,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
                     <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
                         <tr>
                             <td style="font-size:16px;font-weight:800;color:#ffffff;">
-                                {n_safe}
+                                {"🎮" if c_safe == "Juegos" else "🎬" if c_safe == "Multimedia" else "⚙️" if c_safe == "Sistema" else "🧰"} {n_safe}
                                 <span style="display:inline-block;margin-left:8px;padding:2px 8px;border-radius:6px;background:#1e293b;color:{acento};font-size:11px;font-weight:700;vertical-align:middle;">
                                     v{v_safe}
                                 </span>
@@ -1045,7 +1045,7 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
     if tarjetas_apps_html:
         bloque_apps_html = f"""
         <div style="margin:26px 0 6px 0;font-size:12px;font-weight:800;letter-spacing:1.1px;text-transform:uppercase;color:{acento};">
-            Selección destacada en la nube
+            🔥 Lo más nuevo en la tienda
         </div>
         <div style="margin:0 0 14px 0;font-size:14px;color:#94a3b8;">
             {sub_temp_safe}
@@ -1071,12 +1071,20 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
                 </td>
             </tr>
             <tr>
-                <td style="background:{patron_bg},{hero_grad};padding:42px 32px 38px 32px;">
+                <td style="padding:0;">
+                    <img src="https://picsum.photos/seed/diamantcorreo/1280/440" width="640" alt="Diamant UI 1.0.0" style="display:block;width:100%;height:auto;border:0;">
+                </td>
+            </tr>
+            <tr>
+                <td style="height:6px;line-height:6px;font-size:0;background-color:{acento};background-image:linear-gradient(90deg,#00d2ff,#a855f7,#ff4d8d,#facc15);">&nbsp;</td>
+            </tr>
+            <tr>
+                <td bgcolor="#1e1b4b" style="background-color:#1e1b4b;background-image:{hero_grad};padding:42px 32px 38px 32px;">
                     <div style="display:inline-block;padding:6px 14px;border-radius:999px;background:{chip_bg};color:{chip_txt};font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:16px;">
-                        {kicker_safe}
+                        🎉 {kicker_safe} ✨
                     </div>
                     <h1 style="margin:0 0 14px 0;font-size:32px;line-height:1.15;font-weight:900;color:#ffffff;letter-spacing:-0.6px;">
-                        {titulo_safe}
+                        🚀 {titulo_safe}
                     </h1>
                     <p style="margin:0 0 26px 0;font-size:16px;line-height:1.6;color:#e2e8f0;max-width:520px;">
                         {mensaje_safe}
@@ -1101,6 +1109,13 @@ def _construir_cuerpos_promo(titulo_promo, mensaje_promo, temporada=None, apps_d
             <tr>
                 <td style="padding:30px 32px 28px 32px;">
                     {bloque_apps_html}
+                </td>
+            </tr>
+            <tr>
+                <td align="center" bgcolor="#312e81" style="padding:30px 24px;background-color:#312e81;">
+                    <div style="font-size:30px;line-height:1.2;">💎 🎆 🥳</div>
+                    <div style="margin:10px 0 16px 0;font-size:20px;font-weight:900;color:#ffffff;">¡Gracias por ser parte de Diamant!</div>
+                    <a href="https://diamant-cloud.onrender.com/diamant-ui" style="display:inline-block;padding:14px 30px;border-radius:999px;background-color:#facc15;color:#090d1e;font-weight:900;text-decoration:none;">Actualizar ahora ⚡</a>
                 </td>
             </tr>
             <tr>
@@ -1167,7 +1182,7 @@ def ejecutar_campana_promocional(forzar=False):
                     "motivo": "Ya enviada hoy para esta temporada"
                 }
 
-        cursor.execute("SELECT nombre, version, categoria FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
+        cursor.execute("SELECT nombre, version, categoria, descripcion FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
         apps_recientes = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute('''
@@ -1184,7 +1199,7 @@ def ejecutar_campana_promocional(forzar=False):
         else:
             resumen_apps = "nuevos módulos y herramientas listas para 1.0.0"
 
-        asunto = "💎 Diamant UI 1.0.0 — Novedades en Diamant Store"
+        asunto = "🎉 ¡Diamant UI 1.0.0 ya salió! Mira lo nuevo 🚀"
         titulo_promo = "¡Diamant UI 1.0.0 ya está disponible!"
         mensaje_promo = f"Mira lo último en la tienda: {resumen_apps}."
 
