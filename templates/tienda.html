@@ -134,6 +134,11 @@ button:not(:disabled):active{transform:scale(.95)}
     </div>
     {% endif %}
 
+    <div id="populares" class="box hidden" style="margin-top:22px">
+      <h2 style="margin-top:0">🔥 Lo más popular</h2>
+      <div id="listaPopulares" class="row"></div>
+    </div>
+
     <div class="toolbar">
       <input type="text" id="buscar" placeholder="Buscar app, autor o función..." oninput="filtrarTienda()">
       <select id="categoria" onchange="filtrarTienda()">
@@ -161,7 +166,7 @@ button:not(:disabled):active{transform:scale(.95)}
         </div>
         <div class="row">
           {% if app.url_descarga and not app.url_descarga.startswith('error') %}
-            <a href="{{ app.url_descarga }}" class="btn" style="flex:1" target="_blank" rel="noopener">📥 Descargar</a>
+            <a href="/descargar/{{ app.id }}" class="btn" style="flex:1" target="_blank" rel="noopener">📥 Descargar</a>
           {% else %}
             <button style="flex:1;opacity:.6" disabled>✓ En sistema</button>
           {% endif %}
@@ -385,6 +390,15 @@ async function accion(cuenta, tipo) {
     alert(d.message || d.error);
     if (d.ok) auditar();
 }
+
+async function cargarPopulares() {
+    const d = await pedir('/api/apps/populares');
+    if (!d.ok || !d.apps.length) return;
+    $('listaPopulares').innerHTML = d.apps.map((a, i) =>
+        `<a class="btn" href="/app/${a.id}">${['🥇','🥈','🥉'][i] || '⭐'} ${esc(a.nombre)} · ${a.descargas} ⬇️</a>`).join('');
+    $('populares').classList.remove('hidden');
+}
+cargarPopulares();
 
 (async () => {
     const error = new URLSearchParams(location.search).get('error_review');
