@@ -234,6 +234,9 @@ def inicializar_base_datos():
         ''')
 
         cursor.execute('ALTER TABLE carrusel_slides ADD COLUMN IF NOT EXISTS imagen_url TEXT')
+        cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS vip BOOLEAN DEFAULT FALSE')
+        cursor.execute('ALTER TABLE usuarios ADD COLUMN IF NOT EXISTS strikes INTEGER DEFAULT 0')
+        cursor.execute('ALTER TABLE aplicaciones ADD COLUMN IF NOT EXISTS bloqueada BOOLEAN DEFAULT FALSE')
         cursor.execute('''CREATE TABLE IF NOT EXISTS descargas (
             id SERIAL PRIMARY KEY, clave TEXT NOT NULL,
             fecha TIMESTAMPTZ NOT NULL DEFAULT NOW())''')
@@ -1185,7 +1188,7 @@ def ejecutar_campana_promocional(forzar=False):
                     "motivo": "Ya enviada hoy para esta temporada"
                 }
 
-        cursor.execute("SELECT nombre, version, categoria, descripcion FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 3")
+        cursor.execute("SELECT nombre, version, categoria, descripcion FROM aplicaciones WHERE bloqueada IS NOT TRUE ORDER BY fecha_subida DESC LIMIT 3")
         apps_recientes = [dict(r) for r in cursor.fetchall()]
 
         cursor.execute('''
@@ -1468,7 +1471,7 @@ def api_store_promo():
                 "promos": _con_resumen(_con_aviso_betas(manuales))
             }), 200
 
-        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones ORDER BY fecha_subida DESC LIMIT 6')
+        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor FROM aplicaciones WHERE bloqueada IS NOT TRUE ORDER BY fecha_subida DESC LIMIT 6')
         apps = [dict(fila) for fila in cursor.fetchall()]
         cursor.close()
         conexion.close()
@@ -1876,7 +1879,7 @@ def app_actualizacion():
         cursor = conexion.cursor()
         cursor.execute('''
             SELECT version, url_descarga FROM aplicaciones
-            WHERE LOWER(nombre) = %s OR LOWER(nombre) = %s
+            WHERE bloqueada IS NOT TRUE AND (LOWER(nombre) = %s OR LOWER(nombre) = %s)
             ORDER BY fecha_subida DESC LIMIT 1
         ''', (nombre_limpio, nombre_con_guiones))
         resultado = cursor.fetchone()
@@ -1962,6 +1965,8 @@ def auth_diamant_account():
 
         if resultado and check_password_hash(resultado[0], password):
             estado = resultado[4] or "activa"
+            if estado == "baneada":
+                return jsonify({"auth": False, "estado_cuenta": estado, "message": "Cuenta baneada por incumplir las reglas."}), 403
             if estado == "eliminada_temporal":
                 return jsonify({
                     "auth": False,
@@ -2190,6 +2195,11 @@ def gestionar_eliminacion_diamant_account():
             conexion.close()
             return jsonify({"ok": False, "message": "Contraseña o clave de administrador incorrecta."}), 401
 
+        if not es_admin and _cuenta(username_limpio).get("estado_cuenta") == "baneada":
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "Cuenta baneada."}), 403
+
         if tipo_eliminacion == "activar":
             cursor.execute(
                 "UPDATE usuarios SET estado_cuenta = 'activa' WHERE username = %s",
@@ -2246,6 +2256,10 @@ def eliminar_diamant_account():
             cursor.close()
             conexion.close()
             return jsonify({"ok": False, "message": "Contraseña incorrecta. No se eliminó la cuenta."}), 401
+        if _cuenta(username_limpio).get("estado_cuenta") == "baneada":
+            cursor.close()
+            conexion.close()
+            return jsonify({"ok": False, "message": "Cuenta baneada."}), 403
 
         try:
             cloudinary.uploader.destroy(f"diamant_avatars/avatar_{username_limpio}", resource_type="image")
@@ -2889,6 +2903,10 @@ def api_subir_app_diamant_ui():
         if not ok_ia:
             return jsonify({"ok": False, "error": f"Error de sintaxis C#: {err_ia}"}), 422
 
+    error_bot = _revisar_publicacion(nombre, codigo, username_autor, verificado=bool(password))
+    if error_bot:
+        return jsonify({"ok": False, "error": error_bot}), 403
+
     dup_info = detectar_duplicados_apps(nombre_candidato=nombre, codigo_candidato=codigo)
     if not password and any(_normalizar_nombre_app(d['nombre']) == _normalizar_nombre_app(nombre)
                             for d in dup_info['coincidencias_candidato']):
@@ -3199,7 +3217,7 @@ def pagina_web():
     try:
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
-        cursor.execute('SELECT * FROM aplicaciones ORDER BY fecha_subida DESC')
+        cursor.execute('SELECT * FROM aplicaciones WHERE bloqueada IS NOT TRUE ORDER BY fecha_subida DESC')
         apps = cursor.fetchall()
         cursor.close()
         conexion.close()
@@ -3217,7 +3235,7 @@ def detalle_app_web(app_id):
     try:
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
-        cursor.execute('SELECT * FROM aplicaciones WHERE id = %s', (app_id,))
+        cursor.execute('SELECT * FROM aplicaciones WHERE bloqueada IS NOT TRUE AND id = %s', (app_id,))
         app_data = cursor.fetchone()
         cursor.close()
         conexion.close()
@@ -3287,6 +3305,10 @@ def login():
         conexion = conectar_db()
         cursor = conexion.cursor()
         if accion == "registro":
+            if _cuenta(normalizar_username(username)):
+                cursor.close()
+                conexion.close()
+                return '<script>alert("El nombre de usuario ya existe."); window.history.back();</script>'
             try:
                 password_encriptada = generate_password_hash(password)
                 cursor.execute(
@@ -3303,6 +3325,10 @@ def login():
             cursor.execute('SELECT password, estado_cuenta FROM usuarios WHERE username = %s', (username,))
             resultado = cursor.fetchone()
             if resultado and check_password_hash(resultado[0], password):
+                if resultado[1] == "baneada":
+                    cursor.close()
+                    conexion.close()
+                    return '<script>alert("Cuenta baneada por incumplir las reglas."); window.history.back();</script>'
                 if (resultado[1] or "activa") == "eliminada_temporal":
                     cursor.close()
                     conexion.close()
@@ -3341,6 +3367,10 @@ def subir_app():
 
     if not nombre or not version or not (codigo or '').strip():
         return '<script>alert("❌ Error: Campos obligatorios vacíos."); window.history.back();</script>'
+
+    error_bot = _revisar_publicacion(nombre, codigo, autor, verificado=True)
+    if error_bot:
+        return f'<script>alert({json.dumps(error_bot)}); window.history.back();</script>'
 
     ok_ia, err_ia = _validar_codigo_csharp_ia(codigo)
     if not ok_ia:
@@ -3403,7 +3433,7 @@ def obtener_apps():
     try:
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
-        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor, url_descarga, pagina_web, fecha_subida FROM aplicaciones ORDER BY fecha_subida DESC')
+        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor, url_descarga, pagina_web, fecha_subida FROM aplicaciones WHERE bloqueada IS NOT TRUE ORDER BY fecha_subida DESC')
         apps = [dict(fila) for fila in cursor.fetchall()]
         cursor.close()
         conexion.close()
@@ -3417,7 +3447,7 @@ def obtener_detalle_app_api(app_id):
     try:
         conexion = conectar_db(usar_dict=True)
         cursor = conexion.cursor()
-        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor, url_descarga, pagina_web, fecha_subida FROM aplicaciones WHERE id = %s', (app_id,))
+        cursor.execute('SELECT id, nombre, version, descripcion, categoria, autor, url_descarga, pagina_web, fecha_subida FROM aplicaciones WHERE bloqueada IS NOT TRUE AND id = %s', (app_id,))
         fila = cursor.fetchone()
         cursor.close()
         conexion.close()
@@ -3435,7 +3465,7 @@ def _registrar_descarga(app_id):
     conexion = conectar_db(usar_dict=True)
     try:
         cursor = conexion.cursor()
-        cursor.execute("SELECT nombre, url_descarga FROM aplicaciones WHERE id = %s", (app_id,))
+        cursor.execute("SELECT nombre, url_descarga FROM aplicaciones WHERE bloqueada IS NOT TRUE AND id = %s", (app_id,))
         fila = cursor.fetchone()
         if not fila:
             return None
@@ -3463,7 +3493,7 @@ def _ranking(anio=None, limite=5):
         else:
             cursor.execute("SELECT clave, COUNT(*) AS total FROM descargas GROUP BY clave")
         totales = {f["clave"]: f["total"] for f in cursor.fetchall()}
-        cursor.execute("SELECT id, nombre, version, categoria, autor FROM aplicaciones ORDER BY id DESC")
+        cursor.execute("SELECT id, nombre, version, categoria, autor FROM aplicaciones WHERE bloqueada IS NOT TRUE ORDER BY id DESC")
         apps = {}
         for f in cursor.fetchall():
             apps.setdefault(_normalizar_nombre_app(f["nombre"]), dict(f))
@@ -3567,7 +3597,7 @@ def obtener_codigo_app(app_id):
     try:
         conexion = conectar_db()
         cursor = conexion.cursor()
-        cursor.execute('SELECT codigo_fuente, url_descarga FROM aplicaciones WHERE id = %s', (app_id,))
+        cursor.execute('SELECT codigo_fuente, url_descarga FROM aplicaciones WHERE bloqueada IS NOT TRUE AND id = %s', (app_id,))
         resultado = cursor.fetchone()
         cursor.close()
         conexion.close()
@@ -3579,6 +3609,205 @@ def obtener_codigo_app(app_id):
         return jsonify({"error": "App no encontrada"}), 404
     except Exception as e:
         return jsonify({"error": str(e)}), 500
+
+
+# =====================================================================
+# ⭐ DIAMANT VIP, REGLAS DEL BOT, STRIKES Y BANEOS
+# =====================================================================
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+MAX_STRIKES = 3
+REGLAS_BOT = [
+    (r"vssadmin[^\n]{0,40}delete", "borrar copias de seguridad de Windows"),
+    (r"Set-MpPreference|DisableAntiSpyware|DisableRealtimeMonitoring", "desactivar el antivirus"),
+    (r"\bformat\s+[a-z]:\s*/", "formatear discos"),
+    (r"PhysicalDrive\d", "escribir directo en el disco"),
+    (r"SetWindowsHookEx", "capturar el teclado o el ratón"),
+    (r"Directory\.Delete\(\s*@?\"[a-z]:\\{1,2}(windows|users)?", "borrar carpetas del sistema"),
+]
+
+
+def _regla_rota(codigo):
+    for patron, motivo in REGLAS_BOT:
+        if re.search(patron, codigo or "", re.IGNORECASE):
+            return motivo
+    return None
+
+
+def _sql(consulta, datos=(), leer=False):
+    conexion = conectar_db(usar_dict=True)
+    try:
+        cursor = conexion.cursor()
+        cursor.execute(consulta, datos)
+        filas = [dict(f) for f in cursor.fetchall()] if leer else None
+        conexion.commit()
+        return filas
+    finally:
+        conexion.close()
+
+
+def _cuenta(usuario):
+    filas = _sql("SELECT username, password, estado_cuenta, vip, strikes FROM usuarios WHERE LOWER(username) = %s",
+                 (normalizar_username(usuario),), leer=True)
+    return filas[0] if filas else {}
+
+
+def _banear(usuario):
+    u = normalizar_username(usuario)
+    _sql("UPDATE usuarios SET estado_cuenta = 'baneada', vip = FALSE WHERE LOWER(username) = %s", (u,))
+    _sql("UPDATE aplicaciones SET bloqueada = TRUE WHERE LOWER(autor) = %s", (u,))
+
+
+def _revisar_publicacion(nombre, codigo, autor, verificado):
+    """Devuelve el motivo del rechazo, o None. Solo da strikes si se comprobó quién publica."""
+    autor = normalizar_username(autor)
+    cuenta = _cuenta(autor)
+    if cuenta.get("estado_cuenta") == "baneada":
+        return "Cuenta baneada: no puede publicar."
+    motivo = _regla_rota(codigo)
+    if motivo:
+        if not (verificado and cuenta):
+            return f"El bot rechazó el código: {motivo}."
+        strikes = (cuenta.get("strikes") or 0) + 1
+        _sql("UPDATE usuarios SET strikes = %s WHERE LOWER(username) = %s", (strikes, autor))
+        if strikes >= MAX_STRIKES:
+            _banear(autor)
+            return f"El bot rechazó el código: {motivo}. Cuenta baneada."
+        return f"El bot rechazó el código: {motivo}. Strike {strikes} de {MAX_STRIKES}."
+    # Nadie puede reemplazar ni copiar la app de otro autor
+    for a in _sql("SELECT nombre, autor, codigo_fuente FROM aplicaciones", leer=True):
+        if normalizar_username(a["autor"]) == autor:
+            continue
+        if _normalizar_nombre_app(a["nombre"]) == _normalizar_nombre_app(nombre):
+            return "Ese nombre pertenece a una app de otro autor."
+        if (a.get("codigo_fuente") or "").strip() == (codigo or "").strip():
+            return "Ese código ya está publicado por otro autor."
+    return None
+
+
+@app.route('/api/vip/solicitar', methods=['POST'])
+def api_vip_solicitar():
+    datos = request.get_json(silent=True) or {}
+    usuario = normalizar_username(datos.get("cuenta") or session.get("usuario"))
+    try:
+        cuenta = _cuenta(usuario)
+        con_sesion = normalizar_username(session.get("usuario")) == usuario
+        if not cuenta or not (con_sesion or check_password_hash(cuenta["password"], datos.get("password") or "")):
+            return jsonify({"ok": False, "message": "Cuenta o contraseña incorrecta."}), 401
+        apps = _sql("SELECT codigo_fuente FROM aplicaciones WHERE LOWER(autor) = %s AND bloqueada IS NOT TRUE",
+                    (usuario,), leer=True)
+        if (cuenta.get("estado_cuenta") or "activa") != "activa":
+            motivo = "la cuenta no está activa"
+        elif cuenta.get("strikes"):
+            motivo = "tienes strikes"
+        elif not apps:
+            motivo = "necesitas al menos una app publicada"
+        elif any(_regla_rota(a["codigo_fuente"]) for a in apps):
+            motivo = "una de tus apps no cumple las reglas"
+        else:
+            _sql("UPDATE usuarios SET vip = TRUE WHERE LOWER(username) = %s", (usuario,))
+            return jsonify({"ok": True, "message": "⭐ El bot aprobó tu solicitud. ¡Ya eres Diamant VIP!"}), 200
+        return jsonify({"ok": False, "message": f"El bot no aprobó la solicitud: {motivo}."}), 200
+    except Exception as e:
+        print(f"Error en solicitud VIP: {e}")
+        return jsonify({"ok": False, "message": "No se pudo revisar, intenta de nuevo."}), 500
+
+
+def _pagina(titulo, cuerpo):
+    return f"""<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>{titulo}</title>
+<style>body{{margin:0;padding:30px 16px;background:#0b0d1a;color:#f4f7fb;font:15px 'Segoe UI',sans-serif}}
+main{{max-width:760px;margin:auto}}input,textarea{{box-sizing:border-box;width:100%;margin:6px 0 14px;padding:11px;border-radius:10px;border:1px solid #2a334a;background:#171b30;color:#fff}}
+textarea.code{{height:380px;font:13px Consolas,monospace}}button{{padding:12px 18px;border:0;border-radius:10px;background:#facc15;color:#111;font-weight:800;cursor:pointer}}a{{color:#38bdf8}}</style>
+</head><body><main><h1>{titulo}</h1>{cuerpo}<p><a href="/">Volver a la tienda</a></p></main></body></html>"""
+
+
+@app.route('/vip', methods=['GET'])
+def pagina_vip():
+    if 'usuario' not in session:
+        return _pagina("⭐ Diamant VIP", "<p>Inicia sesión en la tienda para solicitarlo.</p>")
+    return _pagina("⭐ Diamant VIP", f"""<p>Con VIP actualizas tus apps tú mismo, sin borrarlas. Necesitas una app publicada y cero strikes.
+Romper las reglas suma strikes; con {MAX_STRIKES} se banea la cuenta y sus apps.</p>
+<button onclick="pedir()">Enviar solicitud</button><p id="r"></p>
+<script>async function pedir(){{const r=await fetch('/api/vip/solicitar',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:'{{}}'}});
+document.getElementById('r').textContent=(await r.json()).message;}}</script>""")
+
+
+@app.route('/actualizar/<int:app_id>', methods=['GET', 'POST'])
+def actualizar_app(app_id):
+    if 'usuario' not in session:
+        return redirect(url_for('pagina_web'))
+    usuario = normalizar_username(session['usuario'])
+    filas = _sql("SELECT nombre, version, descripcion, codigo_fuente, autor FROM aplicaciones "
+                 "WHERE id = %s AND bloqueada IS NOT TRUE", (app_id,), leer=True)
+    if not filas or normalizar_username(filas[0]["autor"]) != usuario:
+        return _pagina("Sin permiso", "<p>Solo el autor puede actualizar esta app.</p>"), 403
+    actual = filas[0]
+    cuenta = _cuenta(usuario)
+    if not cuenta.get("vip") or cuenta.get("estado_cuenta") == "baneada":
+        return _pagina("⭐ Necesitas Diamant VIP", '<p><a href="/vip">Solicitar VIP</a></p>'), 403
+
+    aviso, version, descripcion, codigo = "", actual["version"], actual["descripcion"] or "", actual["codigo_fuente"] or ""
+    if request.method == 'POST':
+        version = request.form.get('version', '').strip()
+        descripcion = request.form.get('descripcion', '').strip()
+        codigo = request.form.get('codigo_fuente', '')
+        if not version or not codigo.strip():
+            aviso = "Faltan la versión o el código."
+        elif _parsear_version_tuple(version) <= _parsear_version_tuple(actual["version"]):
+            aviso = f"La versión debe ser mayor que {actual['version']}."
+        else:
+            aviso = _revisar_publicacion(actual["nombre"], codigo, usuario, verificado=True)
+        if not aviso:
+            ok_ia, err_ia = _validar_codigo_csharp_ia(codigo)
+            aviso = "" if ok_ia else f"Error de sintaxis: {err_ia}"
+        if not aviso:
+            try:
+                subida = cloudinary.uploader.upload(
+                    io.BytesIO(codigo.encode("utf-8")), folder="diamant_store_uploads", resource_type="raw",
+                    public_id=f"{actual['nombre'].lower().replace(' ', '_')}.cs", overwrite=True, invalidate=True)
+                _sql("UPDATE aplicaciones SET version = %s, descripcion = %s, codigo_fuente = %s, url_descarga = %s, "
+                     "fecha_subida = CURRENT_TIMESTAMP WHERE id = %s",
+                     (version, descripcion, codigo, subida["secure_url"], app_id))
+                session['aviso_duplicado'] = f"'{actual['nombre']}' actualizada a v{version}."
+                return redirect(url_for('pagina_web'))
+            except Exception as e:
+                print(f"Error actualizando app: {e}")
+                aviso = "No se pudo guardar, intenta de nuevo."
+
+    return _pagina(f"⬆️ Actualizar {html.escape(actual['nombre'])}", f"""<p style="color:#fca5a5">{html.escape(aviso or '')}</p>
+<form method="POST"><label>Versión nueva</label><input name="version" value="{html.escape(version)}" required>
+<label>Descripción</label><input name="descripcion" value="{html.escape(descripcion)}">
+<label>Código C#</label><textarea class="code" name="codigo_fuente" required>{html.escape(codigo)}</textarea>
+<button>Publicar actualización</button></form>""")
+
+
+@app.route('/api/admin/moderar', methods=['POST'])
+def api_admin_moderar():
+    datos = request.get_json(silent=True) or {}
+    if datos.get("admin_key") != ADMIN_PASSWORD_UPDATE:
+        return jsonify({"ok": False, "message": "Clave incorrecta."}), 403
+    u, accion = normalizar_username(datos.get("cuenta")), datos.get("accion")
+    if not _cuenta(u):
+        return jsonify({"ok": False, "message": "La cuenta no existe."}), 404
+    if accion == "banear":
+        _banear(u)
+    elif accion == "perdonar":
+        _sql("UPDATE usuarios SET estado_cuenta = 'activa', strikes = 0 WHERE LOWER(username) = %s", (u,))
+        _sql("UPDATE aplicaciones SET bloqueada = FALSE WHERE LOWER(autor) = %s", (u,))
+    elif accion == "quitar_vip":
+        _sql("UPDATE usuarios SET vip = FALSE WHERE LOWER(username) = %s", (u,))
+    else:
+        return jsonify({"ok": False, "message": "Acción no válida."}), 400
+    return jsonify({"ok": True, "message": "Listo."}), 200
+
+
+@app.route('/panel_vip', methods=['GET'])
+def panel_vip():
+    return _pagina("🛡️ Moderación", """<input id="k" type="password" placeholder="Clave admin"><input id="u" placeholder="Usuario">
+<button onclick="m('banear')">Banear</button> <button onclick="m('perdonar')">Perdonar</button> <button onclick="m('quitar_vip')">Quitar VIP</button><p id="r"></p>
+<script>async function m(accion){if(!confirm(accion+'?'))return;const r=await fetch('/api/admin/moderar',{method:'POST',headers:{'Content-Type':'application/json'},
+body:JSON.stringify({accion,admin_key:document.getElementById('k').value,cuenta:document.getElementById('u').value})});
+document.getElementById('r').textContent=(await r.json()).message;}</script>""")
 
 
 if DATABASE_URL:
