@@ -96,6 +96,7 @@ button:not(:disabled):active{transform:scale(.95)}
     {% endif %}
     <a class="btn" href="/diamant-ui">💎 Diamant UI 1.0.0</a>
     <a class="btn" href="/resumen">📊 Resumen 2026</a>
+    <a class="btn" href="/vip">⭐ VIP</a>
     {% if usuario %}
       <span class="good">@{{ usuario }}</span>
       <a href="/logout">Salir</a>
@@ -176,6 +177,7 @@ button:not(:disabled):active{transform:scale(.95)}
             <a href="{{ app.pagina_web }}" class="btn" target="_blank" rel="noopener">🌐 Web</a>
           {% endif %}
           {% if usuario and usuario | lower == (app.autor or '') | lower %}
+            <a href="/actualizar/{{ app.id }}" class="btn warn">⬆️ Actualizar</a>
             <a href="/eliminar/{{ app.id }}" class="btn danger" title="Eliminar app" onclick="return confirm('¿Eliminar esta app?')">🗑️</a>
           {% endif %}
         </div>
