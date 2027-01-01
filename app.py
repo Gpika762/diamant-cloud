@@ -373,7 +373,7 @@ def _pagina_mantenimiento_html():
 
 # ===== CORTE DE BETAS =====
 FECHA_CORTE_BETAS = datetime.fromisoformat(
-    os.environ.get("FECHA_CORTE_BETAS", "2027-02-01T00:00:00-03:00"))
+    os.environ.get("FECHA_CORTE_BETAS", "2027-01-01T17:49:00-03:00"))
 _RUTA_CLIENTE = re.compile(
     r"^(/api/apps|/api/apps/subir|/api/apps/\d+/codigo|/api/store/promo|/appactualizacion"
     r"|/api/v1/assistant"
