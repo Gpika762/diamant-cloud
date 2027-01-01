@@ -373,7 +373,7 @@ def _pagina_mantenimiento_html():
 
 # ===== CORTE DE BETAS =====
 FECHA_CORTE_BETAS = datetime.fromisoformat(
-    os.environ.get("FECHA_CORTE_BETAS", "2027-01-01T17:49:00-03:00"))
+    os.environ.get("FECHA_CORTE_BETAS", "2027-01-05T23:59:59-03:00"))
 _RUTA_CLIENTE = re.compile(
     r"^(/api/apps|/api/apps/subir|/api/apps/\d+/codigo|/api/store/promo|/appactualizacion"
     r"|/api/v1/assistant"
@@ -1443,8 +1443,8 @@ def _con_aviso_betas(slides):
         return slides
     aviso = {
         "etiqueta": "⚠️ AVISO IMPORTANTE",
-        "titulo": "Las betas se desconectan el 1 de febrero",
-        "subtitulo": "Desde el 1/02/2027 las versiones beta ya no podrán conectarse. Actualiza a Diamant UI 1.0.0.",
+        "titulo": "Las betas se desconectan el 5 de enero",
+        "subtitulo": "Desde el 5/1/2027 las versiones beta de diamant ui ya no podran conectarse ni a diamant cloud ni diamant store.Actualiza a la 1.0.0.",
         "app": "",
         "color": "#b45309",
         "imagen": "https://picsum.photos/seed/diamantaviso/1200/360",
