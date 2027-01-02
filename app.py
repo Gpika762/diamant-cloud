@@ -373,7 +373,7 @@ def _pagina_mantenimiento_html():
 
 # ===== CORTE DE BETAS =====
 FECHA_CORTE_BETAS = datetime.fromisoformat(
-    os.environ.get("FECHA_CORTE_BETAS", "2027-01-05T23:59:59-03:00"))
+    os.environ.get("FECHA_CORTE_BETAS", "2027-02-01T00:00:00-03:00"))
 _RUTA_CLIENTE = re.compile(
     r"^(/api/apps|/api/apps/subir|/api/apps/\d+/codigo|/api/store/promo|/appactualizacion"
     r"|/api/v1/assistant"
@@ -1443,8 +1443,8 @@ def _con_aviso_betas(slides):
         return slides
     aviso = {
         "etiqueta": "⚠️ AVISO IMPORTANTE",
-        "titulo": "Las betas se desconectan el 5 de enero",
-        "subtitulo": "Desde el 5/1/2027 las versiones beta de diamant ui ya no podran conectarse ni a diamant cloud ni diamant store.Actualiza a la 1.0.0.",
+        "titulo": "Las betas se desconectan el 1 de febrero",
+        "subtitulo": "Desde el 1/02/2027 las versiones beta ya no podrán conectarse. Actualiza a Diamant UI 1.0.0.",
         "app": "",
         "color": "#b45309",
         "imagen": "https://picsum.photos/seed/diamantaviso/1200/360",
@@ -4317,6 +4317,61 @@ def descargar_dlc(dlc_id):
         return jsonify({"ok": False, "message": "No tienes esta extensión."}), 403
     return Response(d["codigo"], mimetype="text/plain",
                     headers={"Content-Disposition": f"attachment; filename=dlc_{dlc_id}.cs"})
+
+
+# ---------- API para Diamant UI (X-Session-Token) ----------
+def _sin_sesion():
+    return jsonify({"ok": False, "message": "Inicia sesión en Diamant Coins."}), 401
+
+
+@app.route('/api/coins', methods=['GET', 'POST'])
+def api_coins():
+    u = _usuario_activo()
+    if not u:
+        return _sin_sesion()
+    mensaje = ""
+    if request.method == "POST":
+        pedida = (request.get_json(silent=True) or {}).get("clave")
+        mensaje = "Ese premio no está disponible."
+        for clave, monto, texto in _premios(u):
+            if clave == pedida and _dar_monedas(u, monto, clave, texto):
+                mensaje = f"+{monto} monedas: {texto}"
+    cobrados = {f["clave"] for f in _sql("SELECT clave FROM monedas WHERE username = %s", (u,), leer=True)}
+    return jsonify({"ok": True, "saldo": _saldo(u), "message": mensaje,
+                    "premios": [{"clave": k, "monedas": m, "texto": t, "cobrado": k in cobrados}
+                                for k, m, t in _premios(u)]}), 200
+
+
+@app.route('/api/extensiones/<int:app_id>', methods=['GET'])
+def api_extensiones(app_id):
+    juego = _app_visible(app_id)
+    if not juego:
+        return jsonify({"ok": False, "message": "La app no existe."}), 404
+    autor = normalizar_username(juego["autor"])
+    u = _usuario_activo()
+    mias = {f["dlc_id"] for f in _sql("SELECT dlc_id FROM compras WHERE username = %s", (u or "",), leer=True)}
+    lista = _sql("SELECT id, nombre, descripcion, precio FROM dlcs WHERE app_clave = %s AND autor = %s ORDER BY id",
+                 (_normalizar_nombre_app(juego["nombre"]), autor), leer=True)
+    for d in lista:
+        d["tiene"] = bool(u) and (u == autor or d["id"] in mias)
+    return jsonify({"ok": True, "extensiones": lista}), 200
+
+
+@app.route('/api/dlc/<int:dlc_id>/obtener', methods=['POST'])
+def api_obtener_dlc(dlc_id):
+    u = _usuario_activo()
+    if not u:
+        return _sin_sesion()
+    d, _ = _estado_sesion(request.headers.get("X-Session-Token"))
+    if d and d["status"] != "trusted":
+        return jsonify({"ok": False, "message": "Confirma este equipo desde tu correo antes de gastar monedas."}), 403
+    dlc = _sql("SELECT app_clave, autor FROM dlcs WHERE id = %s", (dlc_id,), leer=True)
+    visible = dlc and any(_normalizar_nombre_app(a["nombre"]) == dlc[0]["app_clave"]
+                          and normalizar_username(a["autor"]) == dlc[0]["autor"]
+                          for a in _sql("SELECT nombre, autor FROM aplicaciones WHERE bloqueada IS NOT TRUE", leer=True))
+    if not visible:
+        return jsonify({"ok": False, "message": "Esa extensión no está disponible."}), 404
+    return jsonify({"ok": True, "message": _comprar(u, dlc_id)}), 200
 
 
 if DATABASE_URL:
